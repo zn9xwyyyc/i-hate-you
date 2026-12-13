@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой ИИ</title>
+    <style>
+        body { font-family: sans-serif; background: #1e1e1e; color: white; display: flex; flex-direction: column; align-items: center; height: 100vh; margin: 0; }
+        #chat { width: 90%; max-width: 600px; flex: 1; border: 1px solid #333; margin: 20px; padding: 10px; overflow-y: auto; border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
+        .message { padding: 10px; border-radius: 5px; max-width: 80%; }
+        .user { background: #007bff; align-self: flex-end; }
+        .ai { background: #444; align-self: flex-start; }
+        #input-area { display: flex; width: 90%; max-width: 600px; margin-bottom: 20px; gap: 10px; }
+        input { flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #555; background: #222; color: white; }
+        button { padding: 10px 20px; border-radius: 5px; border: none; background: #007bff; color: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="chat"></div>
+    <div id="input-area">
+        <input type="text" id="user-input" placeholder="Напиши что-нибудь..." />
+        <button onclick="sendMessage()">Отправить</button>
+    </div>
+
+    <script>
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            input.value = '';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                const data = await response.json();
+                appendMessage('ai', data.reply || data.error);
+            } catch (err) {
+                appendMessage('ai', 'Ошибка соединения');
+            }
+        }
+
+        function appendMessage(role, text) {
+            const chat = document.getElementById('chat');
+            const div = document.createElement('div');
+            div.className = 'message ' + role;
+            div.textContent = text;
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+    </script>
+</body>
+</html>
