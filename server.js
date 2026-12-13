@@ -38,11 +38,16 @@ app.post('/api/chat', async (req, res) => {
 
         const data = await response.json();
         
-        if (data.choices && data.choices[0]) {
-            res.json({ reply: data.choices[0].message.content });
-        } else {
-            res.status(500).json({ error: 'Неизвестный ответ от API', details: data });
-        }
+        if (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) {
+    res.json({ reply: data.choices[0].message.content });
+} else {
+    // Выводим полный ответ для диагностики
+    res.status(500).json({ 
+        error: 'Неизвестный ответ от API', 
+        details: data,
+        rawChoices: data.choices ? JSON.stringify(data.choices) : 'no choices field'
+    });
+}
 
     } catch (error) {
         console.error(error);
