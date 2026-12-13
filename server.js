@@ -21,7 +21,6 @@ app.post('/api/chat', async (req, res) => {
     }
 
     try {
-        // ВНИМАНИЕ: Замени URL на тот, который указан в документации Munito AI
         const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions'; 
         
         const response = await fetch(apiUrl, {
@@ -31,23 +30,19 @@ app.post('/api/chat', async (req, res) => {
                 'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-                model: 'qwen/qwen3.8-27b', // Замени на правильное название модели, если нужно
+                model: 'qwen/qwen3.8-27b',
                 messages: [{ role: 'user', content: userMessage }]
             })
         });
 
         const data = await response.json();
         
-        if (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) {
-    res.json({ reply: data.choices[0].message.content });
-} else {
-    // Выводим полный ответ для диагностики
-    res.status(500).json({ 
-        error: 'Неизвестный ответ от API', 
-        details: data,
-        rawChoices: data.choices ? JSON.stringify(data.choices) : 'no choices field'
-    });
-}
+        if (data.choices && data.choices[0] && data.choices[0].message) {
+            // Искусственная задержка на сервере не нужна, мы сделаем анимацию на клиенте
+            res.json({ reply: data.choices[0].message.content });
+        } else {
+            res.status(500).json({ error: 'Неизвестный ответ от API', details: data });
+        }
 
     } catch (error) {
         console.error(error);
