@@ -31,7 +31,7 @@ app.post('/api/chat', async (req, res) => {
                 'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-                model: 'gpt-3.5-turbo', // Замени на правильное название модели, если нужно
+                model: 'qwen/qwen3.8-27b', // Замени на правильное название модели, если нужно
                 messages: [{ role: 'user', content: userMessage }]
             })
         });
