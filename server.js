@@ -22,7 +22,7 @@ app.post('/api/chat', async (req, res) => {
 
     try {
         // ВНИМАНИЕ: Замени URL на тот, который указан в документации Munito AI
-        const apiUrl = 'https://api.munito.ai/v1/chat/completions'; 
+        const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions'; 
         
         const response = await fetch(apiUrl, {
             method: 'POST',
