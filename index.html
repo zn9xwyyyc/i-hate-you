@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мой ИИ Песочница</title>
+    <title>exi.ai</title>
     <!-- Шрифты -->
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Comic+Neue:wght@700&family=Roboto+Mono:wght@400;700&family=Montserrat:wght@400;700&family=Playfair+Display:ital@0;1&family=Caveat:wght@400;700&family=Lobster&family=Inter:wght@400;700&family=Orbitron:wght@400;700&family=Rubik+Mono+One&display=swap" rel="stylesheet">
     
@@ -30,6 +30,7 @@
             --border-radius: 8px;
             --gear-color: #888888;
             --pet-color: #ffaa00;
+            --pet-size: 60px;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -53,6 +54,13 @@
             flex-direction: column;
             padding: 10px;
             position: relative;
+        }
+        #sidebar h2 {
+            font-size: 20px;
+            margin-bottom: 15px;
+            font-family: 'Orbitron', sans-serif;
+            color: var(--btn-bg);
+            text-align: center;
         }
         #new-chat-btn {
             padding: 10px;
@@ -103,7 +111,6 @@
         }
         .chat-item-container:hover .delete-chat-btn { display: block; }
 
-        /* Кнопки внизу панели */
         .bottom-tools {
             display: flex;
             gap: 10px;
@@ -131,6 +138,17 @@
             flex-direction: column;
             background-color: var(--chat-bg);
             position: relative;
+        }
+        
+        #top-bar {
+            padding: 15px 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--btn-bg);
+            border-bottom: 1px solid #333;
+            text-align: center;
+            letter-spacing: 2px;
         }
 
         #chat-container {
@@ -252,41 +270,53 @@
             position: absolute;
             bottom: 80px;
             right: 30px;
-            width: 60px;
-            height: 60px;
+            width: var(--pet-size);
+            height: var(--pet-size);
             z-index: 50;
-            cursor: grab;
-            user-select: none;
+            pointer-events: none; /* Отключаем перетаскивание */
+            animation: float 3s ease-in-out infinite; /* Легкое парение */
         }
-        #pet-container:active { cursor: grabbing; }
+        @keyframes float {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0); }
+        }
         .pet-body {
-            width: 60px; height: 60px;
+            width: 100%; height: 100%;
             background-color: var(--pet-color);
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-            transition: transform 0.2s;
+            transition: transform 0.3s;
         }
         .pet-face {
-            font-size: 18px;
+            font-size: calc(var(--pet-size) * 0.3); /* Размер лица зависит от размера шарика */
             font-weight: bold;
             color: #000;
-            pointer-events: none;
+            user-select: none;
         }
         .pet-bubble {
             position: absolute;
-            top: -25px; left: 40px;
+            top: -30px; left: 60%;
             background: white; color: black;
             padding: 4px 8px; border-radius: 10px;
             font-size: 14px; font-weight: bold;
             opacity: 0; transition: opacity 0.3s;
-            pointer-events: none;
+            transform: translateX(-50%);
         }
         .pet-bubble.show { opacity: 1; }
+        
+        /* Анимация подпрыгивания при ответе */
+        .pet-jump { animation: jump 0.5s ease; }
+        @keyframes jump {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-30px); }
+            100% { transform: translateY(0); }
+        }
 
-        /* --- ОКНО НАСТРОЕК (Аккордеон) --- */
+        /* --- ОКНО НАСТРОЕК --- */
         #settings-modal {
             display: none;
             position: fixed;
@@ -305,7 +335,7 @@
             overflow-y: auto;
             border: 1px solid #444;
         }
-        .modal-content h3 { margin-bottom: 15px; text-align: center; }
+        .modal-content h3 { margin-bottom: 15px; text-align: center; font-family: 'Orbitron', sans-serif;}
         
         .accordion {
             background-color: #333;
@@ -342,6 +372,7 @@
 <body>
 
     <div id="sidebar">
+        <h2>exi.ai</h2>
         <button id="new-chat-btn">+ Новый чат</button>
         <div id="chat-list"></div>
         
@@ -357,6 +388,7 @@
     </div>
 
     <div id="main-content">
+        <div id="top-bar">exi.ai</div>
         <div id="chat-container"></div>
 
         <!-- Питомец -->
@@ -385,8 +417,24 @@
         <!-- ОКНО НАСТРОЕК -->
         <div id="settings-modal">
             <div class="modal-content">
-                <h3>Настройки</h3>
+                <h3>Настройки Exi</h3>
                 
+                <button class="accordion">Параметры ИИ</button>
+                <div class="panel show">
+                    <div class="setting-group">
+                        <label>Объем ответа (1-5)</label>
+                        <input type="range" id="set-ai-length" min="1" max="5" step="1" value="3">
+                        <span id="length-val" style="width:100%; text-align:right; color:#888;">3 - Средний</span>
+                    </div>
+                    <div class="setting-group">
+                        <label>Язык ответа</label>
+                        <select id="set-ai-lang">
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                </div>
+
                 <button class="accordion">Текст и Шрифт</button>
                 <div class="panel">
                     <div class="setting-group">
@@ -452,8 +500,8 @@
                         <input type="color" id="set-pet-color" value="#ffaa00">
                     </div>
                     <div class="setting-group">
-                        <label>Лицо шарика (текст)</label>
-                        <input type="text" id="set-pet-face" value="•_•">
+                        <label>Размер шарика</label>
+                        <input type="range" id="set-pet-size" min="40" max="150" step="10" value="60">
                     </div>
                 </div>
 
@@ -583,35 +631,10 @@
             }
         }
 
-        // --- ПИТОМЕЦ И ПЕРЕТАСКИВАНИЕ ---
+        // --- ПИТОМЕЦ (ТОЛЬКО АНИМАЦИИ) ---
         const petContainer = document.getElementById('pet-container');
         const petFace = document.getElementById('pet-face');
         const petBubble = document.getElementById('pet-bubble');
-        
-        let isDragging = false;
-        let offsetX, offsetY;
-
-        petContainer.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            offsetX = e.clientX - petContainer.getBoundingClientRect().left;
-            offsetY = e.clientY - petContainer.getBoundingClientRect().top;
-            petContainer.style.cursor = 'grabbing';
-            petContainer.style.bottom = 'auto'; // Отключаем привязку к низу
-            petContainer.style.right = 'auto';
-            petContainer.style.left = petContainer.getBoundingClientRect().left + 'px';
-            petContainer.style.top = petContainer.getBoundingClientRect().top + 'px';
-        });
-
-        document.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            petContainer.style.left = (e.clientX - offsetX) + 'px';
-            petContainer.style.top = (e.clientY - offsetY) + 'px';
-        });
-
-        document.addEventListener('mouseup', () => {
-            isDragging = false;
-            petContainer.style.cursor = 'grab';
-        });
 
         function setPetState(state) {
             if (state === 'think') {
@@ -622,9 +645,11 @@
                 petFace.textContent = '^_^';
                 petBubble.textContent = '!';
                 petBubble.classList.add('show');
+                petContainer.classList.add('pet-jump'); // Подпрыгивает
             } else {
-                petFace.textContent = localStorage.getItem('my_pet_face') || '•_•';
+                petFace.textContent = '•_•';
                 petBubble.classList.remove('show');
+                petContainer.classList.remove('pet-jump');
             }
         }
 
@@ -644,22 +669,30 @@
 
             setPetState('think');
 
-            // Индикатор загрузки (Три точки)
+            // Индикатор загрузки
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'message ai';
             loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
             chatContainer.appendChild(loadingDiv);
             chatContainer.scrollTop = chatContainer.scrollHeight;
 
+            // Получаем настройки ИИ
+            const aiLength = localStorage.getItem('exi_ai_length') || '3';
+            const aiLang = localStorage.getItem('exi_ai_lang') || 'ru';
+
             try {
                 const response = await fetch('/api/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: text })
+                    body: JSON.stringify({ 
+                        message: text,
+                        length: aiLength,
+                        language: aiLang
+                    })
                 });
                 const data = await response.json();
                 
-                loadingDiv.remove(); // Убираем точки
+                loadingDiv.remove();
 
                 if (data.reply) {
                     chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
@@ -716,14 +749,12 @@
 
         document.getElementById('ask-canvas').onclick = async () => {
             const askBtn = document.getElementById('ask-canvas');
-            askBtn.textContent = 'Распознавание...';
+            askBtn.textContent = '...';
             askBtn.disabled = true;
 
             try {
-                // Tesseract.js читает текст с картинки
                 const { data: { text } } = await Tesseract.recognize(canvas, 'eng');
                 const cleanText = text.trim();
-                
                 canvasContainer.classList.remove('active');
                 
                 if (cleanText) {
@@ -740,7 +771,7 @@
             }
         };
 
-        // --- НАСТРОЙКИ (Аккордеон) ---
+        // --- НАСТРОЙКИ ---
         const settingsBtn = document.getElementById('settings-btn');
         const settingsModal = document.getElementById('settings-modal');
         const closeSettings = document.getElementById('close-settings');
@@ -758,26 +789,35 @@
         settingsBtn.onclick = () => settingsModal.style.display = 'flex';
         closeSettings.onclick = () => settingsModal.style.display = 'none';
 
+        // Обновление подписи длины
+        const lengthSlider = document.getElementById('set-ai-length');
+        const lengthVal = document.getElementById('length-val');
+        lengthSlider.addEventListener('input', (e) => {
+            const v = e.target.value;
+            let text = "Средний";
+            if(v == 1) text = "Очень мелкий";
+            if(v == 2) text = "Мелкий";
+            if(v == 4) text = "Большой";
+            if(v == 5) text = "Очень большой";
+            lengthVal.textContent = `${v} - ${text}`;
+        });
+
         function bindSetting(inputId, cssVar, suffix = '') {
             const input = document.getElementById(inputId);
             if (!input) return;
-            
-            // Инициализация значений
-            if(input.type === 'range') input.value = parseInt(getComputedStyle(document.documentElement).getPropertyValue(cssVar)) || input.value;
-            if(input.type === 'color') {
-                // Для цветов оставляем дефолт (можно улучшить конвертацию, но это сложно)
-            }
 
             input.addEventListener('input', (e) => {
                 let val = e.target.value;
-                if (suffix === 'px') val += 'px';
-                if (inputId === 'set-anim') {
+                
+                if (inputId === 'set-ai-length') {
+                    localStorage.setItem('exi_ai_length', val);
+                } else if (inputId === 'set-ai-lang') {
+                    localStorage.setItem('exi_ai_lang', val);
+                } else if (inputId === 'set-anim') {
                     currentAnim = val;
                     localStorage.setItem('my_ai_anim', val);
-                } else if (inputId === 'set-pet-face') {
-                    localStorage.setItem('my_pet_face', val);
-                    setPetState('idle');
                 } else {
+                    if (suffix === 'px') val += 'px';
                     document.documentElement.style.setProperty(cssVar, val);
                     let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
                     current[cssVar] = val;
@@ -795,7 +835,9 @@
         bindSetting('set-btn', '--btn-bg');
         bindSetting('set-gear', '--gear-color');
         bindSetting('set-pet-color', '--pet-color');
-        bindSetting('set-pet-face', '');
+        bindSetting('set-pet-size', '--pet-size', 'px');
+        bindSetting('set-ai-length', '');
+        bindSetting('set-ai-lang', '');
 
         // Инициализация
         const savedSettings = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
@@ -805,9 +847,14 @@
         
         const animSelect = document.getElementById('set-anim');
         if(animSelect) animSelect.value = currentAnim;
-        
-        const petFaceInput = document.getElementById('set-pet-face');
-        if(petFaceInput) petFaceInput.value = localStorage.getItem('my_pet_face') || '•_•';
+
+        // Восстанавливаем настройки ИИ
+        const savedLength = localStorage.getItem('exi_ai_length') || '3';
+        document.getElementById('set-ai-length').value = savedLength;
+        lengthSlider.dispatchEvent(new Event('input')); // Обновляем текст
+
+        const savedLang = localStorage.getItem('exi_ai_lang') || 'ru';
+        document.getElementById('set-ai-lang').value = savedLang;
 
         renderChatList();
         if (Object.keys(chats).length === 0) {
