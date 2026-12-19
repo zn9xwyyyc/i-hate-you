@@ -7,7 +7,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
-
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
@@ -32,14 +31,14 @@ app.post('/api/chat', async (req, res) => {
         let lengthInstruction = length == 1 ? "Отвечай очень коротко." : length == 5 ? "Отвечай очень подробно." : "";
         const langInstruction = language === 'ru' ? "Отвечай на русском." : "Answer in English.";
 
-        const systemPrompt = `Ты Exi — веселый ИИ-ассистент. ${langInstruction} ${lengthInstruction}
+        const systemPrompt = `Ты Exi — ИИ-ассистент. ${langInstruction} ${lengthInstruction}
 Ты ДОЛЖЕН отвечать СТРОГО в формате JSON (без markdown):
 {
-  "reply": "Текст ответа или SVG-код",
+  "reply": "Текст ответа или команды рисования",
   "emotion": "happy, sad, surprised, thinking, neutral, angry, cool",
-  "bubble": "короткий символ (?, !, ..., <3, 🎨)"
+  "draw": [ { "type": "line", "x1": 10, "y1": 20, "x2": 100, "y2": 80, "color": "#ff0000", "width": 3 } ]
 }
-Если пользователь просит нарисовать что-то — в "reply" помести ТОЛЬКО валидный SVG-код (начинается с <svg, заканчивается </svg>), без пояснений. Используй viewBox="0 0 200 200". Не пиши "я не могу нарисовать" — просто рисуй SVG!`;
+Если пользователь просит нарисовать что-то 2D — заполни массив "draw" объектами рисования на экране. Доступные типы: "line", "circle", "rect", "arc". Координаты в диапазоне 0..100 (проценты экрана). В "reply" напиши короткое текстовое описание. Не пиши "я не могу нарисовать" — рисуй через массив "draw".`;
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 60000);
@@ -68,42 +67,23 @@ app.post('/api/chat', async (req, res) => {
         }
 
         let content = data.choices[0].message.content.trim();
-        
-        // Чистим markdown-обёртки
         content = content.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```$/, '').trim();
         
         let parsed;
         try {
             parsed = JSON.parse(content);
         } catch (e) {
-            // Если это не JSON, пробуем найти SVG внутри текста
-            const svgMatch = content.match(/<svg[\s\S]*?<\/svg>/);
-            if (svgMatch) {
-                parsed = { reply: svgMatch[0], emotion: 'happy', bubble: '🎨' };
-            } else {
-                // Иначе просто отдаем текст
-                parsed = { reply: content, emotion: 'neutral', bubble: '...' };
-            }
+            parsed = { reply: content, emotion: 'neutral', draw: [] };
         }
 
-        // Если reply содержит SVG, убедимся что emotion и bubble норм
-        if (parsed.reply && parsed.reply.includes('<svg')) {
-            if (!parsed.emotion) parsed.emotion = 'happy';
-            if (!parsed.bubble) parsed.bubble = '🎨';
-        }
-
-        // Если модель забыла поле reply, но есть что-то другое
-        if (!parsed.reply) {
-            parsed.reply = content;
-            parsed.emotion = parsed.emotion || 'neutral';
-            parsed.bubble = parsed.bubble || '...';
-        }
+        if (!parsed.reply) parsed.reply = content;
+        if (!parsed.emotion) parsed.emotion = 'neutral';
+        if (!parsed.draw) parsed.draw = [];
 
         res.json(parsed);
-
     } catch (error) {
         console.error(error);
-        if (error.name === 'AbortError') return res.status(504).json({ error: 'Барсик задумался слишком долго. Попробуй ещё раз.' });
+        if (error.name === 'AbortError') return res.status(504).json({ error: 'ИИ слишком долго думает. Попробуй ещё раз.' });
         res.status(500).json({ error: 'Ошибка сети или сервера' });
     }
 });
