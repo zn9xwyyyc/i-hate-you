@@ -128,12 +128,10 @@
             padding: 0 24px; border-radius: var(--border-radius); border: none; background-color: var(--btn-bg);
             color: #fff; cursor: pointer; font-weight: bold;
         }
-        /* Полноэкранный canvas для 2D-рисования ИИ */
         #ai-draw-canvas {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; z-index: 1;
         }
-        /* Барсик */
         #pet-container {
             position: absolute;
             left: var(--pet-x);
@@ -143,7 +141,7 @@
             z-index: 50;
             pointer-events: none;
             transform: translate(-50%, -50%);
-            transition: left 0.3s, top 0.3s;
+            transition: left 0.5s, top 0.5s, opacity 0.3s;
         }
         .pet-body {
             width: 100%; height: 100%;
@@ -160,47 +158,16 @@
             border-radius: 50%;
             position: absolute;
             top: 35%;
-            transition: all 0.2s;
+            transition: all 0.05s;
         }
         .pet-eye.left { left: 22%; }
         .pet-eye.right { right: 22%; }
-        .pet-eye.happy {
-            width: 26%; height: 12%;
-            border-radius: 26px 26px 0 0;
-            background: #000;
-            top: 38%;
-        }
-        .pet-eye.sad {
-            width: 24%; height: 10%;
-            border-radius: 0 0 24px 24px;
-            background: #000;
-            top: 45%;
-        }
-        .pet-eye.surprised {
-            width: 26%; height: 26%;
-            border-radius: 50%;
-            background: #000;
-            top: 30%;
-        }
-        .pet-eye.thinking {
-            width: 26%; height: 12%;
-            border-radius: 26px 26px 0 0;
-            background: #000;
-            top: 40%;
-        }
-        .pet-eye.angry {
-            width: 24%; height: 10%;
-            border-radius: 0 0 24px 24px;
-            background: #000;
-            top: 45%;
-        }
-        .pet-eye.cool {
-            width: 26%; height: 12%;
-            border-radius: 26px 26px 0 0;
-            background: #000;
-            top: 40%;
-        }
-        /* Настройки */
+        .pet-eye.happy { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 38%; }
+        .pet-eye.sad { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
+        .pet-eye.surprised { width: 26%; height: 26%; border-radius: 50%; top: 30%; }
+        .pet-eye.thinking { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
+        .pet-eye.angry { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
+        .pet-eye.cool { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
         #settings-modal {
             display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
             background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000;
@@ -273,18 +240,9 @@
                 </div>
                 <button class="accordion">Барсик</button>
                 <div class="panel">
-                    <div class="setting-group">
-                        <label>Позиция X</label>
-                        <input type="range" id="set-pet-x" min="0" max="100" step="1" value="88">
-                    </div>
-                    <div class="setting-group">
-                        <label>Позиция Y</label>
-                        <input type="range" id="set-pet-y" min="0" max="100" step="1" value="15">
-                    </div>
-                    <div class="setting-group">
-                        <label>Размер</label>
-                        <input type="range" id="set-pet-size" min="40" max="150" step="10" value="60">
-                    </div>
+                    <div class="setting-group"><label>Позиция X</label><input type="range" id="set-pet-x" min="0" max="100" step="1" value="88"></div>
+                    <div class="setting-group"><label>Позиция Y</label><input type="range" id="set-pet-y" min="0" max="100" step="1" value="15"></div>
+                    <div class="setting-group"><label>Размер</label><input type="range" id="set-pet-size" min="40" max="150" step="10" value="60"></div>
                 </div>
                 <button class="accordion">Цвета</button>
                 <div class="panel">
@@ -400,30 +358,72 @@
             userInput.focus();
         };
 
-        // Барсик
+        // --- БАРСИК ---
         const petContainer = document.getElementById('pet-container');
         const eyes = document.querySelectorAll('.pet-eye');
         const emotionMap = { 'happy':'happy','sad':'sad','surprised':'surprised','thinking':'thinking','neutral':'neutral','angry':'angry','cool':'cool' };
+        let currentEmotion = 'neutral';
+        let petAutoMove = true;
+
         function setPetEmotion(emotion) {
+            currentEmotion = emotion;
             const cls = emotionMap[emotion] || 'neutral';
             eyes.forEach(eye => {
                 eye.classList.remove('happy','sad','surprised','thinking','neutral','angry','cool');
                 eye.classList.add(cls);
             });
         }
-        // Слежение глазами за курсором
+
         document.addEventListener('mousemove', (e) => {
             const rect = petContainer.getBoundingClientRect();
             const cx = rect.left + rect.width/2;
             const cy = rect.top + rect.height/2;
             const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
-            const dist = Math.min(8, Math.hypot(e.clientX - cx, e.clientY - cy) / 20);
+            const dist = Math.min(12, Math.hypot(e.clientX - cx, e.clientY - cy) / 15);
             eyes.forEach(eye => {
                 eye.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
             });
         });
 
-        // 2D-рисование ИИ
+        function doPetAction(action) {
+            if (!action || action === 'none') return;
+            const style = getComputedStyle(document.documentElement);
+            let x = parseFloat(style.getPropertyValue('--pet-x')) || 88;
+            let y = parseFloat(style.getPropertyValue('--pet-y')) || 15;
+            const step = 15;
+            if (action === 'move_left') x = Math.max(0, x - step);
+            if (action === 'move_right') x = Math.min(100, x + step);
+            if (action === 'move_up') y = Math.max(0, y - step);
+            if (action === 'move_down') y = Math.min(100, y + step);
+            if (action === 'hide') petContainer.style.opacity = '0';
+            if (action === 'show') petContainer.style.opacity = '1';
+            if (action === 'jump') {
+                petContainer.style.transition = 'top 0.15s, transform 0.15s';
+                petContainer.style.transform = 'translate(-50%, -50%) translateY(-20px)';
+                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%)', 200);
+            }
+            if (action === 'spin') {
+                petContainer.style.transition = 'transform 0.5s';
+                petContainer.style.transform = 'translate(-50%, -50%) rotate(360deg)';
+                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%) rotate(0deg)', 500);
+            }
+            document.documentElement.style.setProperty('--pet-x', x + '%');
+            document.documentElement.style.setProperty('--pet-y', y + '%');
+        }
+
+        let autoMoveTimer = setInterval(() => {
+            if (!petAutoMove) return;
+            const style = getComputedStyle(document.documentElement);
+            let x = parseFloat(style.getPropertyValue('--pet-x')) || 88;
+            let y = parseFloat(style.getPropertyValue('--pet-y')) || 15;
+            x += (Math.random() - 0.5) * 4;
+            y += (Math.random() - 0.5) * 4;
+            x = Math.max(5, Math.min(95, x));
+            y = Math.max(5, Math.min(95, y));
+            document.documentElement.style.setProperty('--pet-x', x + '%');
+            document.documentElement.style.setProperty('--pet-y', y + '%');
+        }, 2000);
+
         function drawAI(commands) {
             ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
             commands.forEach(cmd => {
@@ -451,7 +451,7 @@
         }
 
         let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
-        function appendMessageUI(role, text, animate = false, emotion = null) {
+        function appendMessageUI(role, text, animate = false) {
             const div = document.createElement('div');
             div.className = 'message ' + role;
             const isFormula = text.includes('$') || text.includes('\\(');
@@ -507,24 +507,24 @@
                 if (data.reply) {
                     chats[currentChatId].messages.push({ role: 'ai', content: data.reply, emotion: data.emotion });
                     saveChats();
-if (data.emotion_sequence && data.emotion_sequence.length > 0) {
-    let i = 0;
-    function playSeq() {
-        if (i < data.emotion_sequence.length) {
-            setPetEmotion(data.emotion_sequence[i]);
-            i++;
-            setTimeout(playSeq, 800);
-        } else {
-            setPetEmotion(data.emotion || 'neutral');
-        }
-    }
-    playSeq();
-} else {
-    setPetEmotion(data.emotion || 'neutral');
-}
-appendMessageUI('ai', data.reply, true);
-if (data.draw && data.draw.length > 0) drawAI(data.draw);
-setTimeout(() => setPetEmotion('neutral'), 4000);
+                    if (data.emotion_sequence && data.emotion_sequence.length > 0) {
+                        let i = 0;
+                        function playSeq() {
+                            if (i < data.emotion_sequence.length) {
+                                setPetEmotion(data.emotion_sequence[i]);
+                                i++;
+                                setTimeout(playSeq, 500);
+                            } else {
+                                setPetEmotion(data.emotion || 'neutral');
+                            }
+                        }
+                        playSeq();
+                    } else {
+                        setPetEmotion(data.emotion || 'neutral');
+                    }
+                    if (data.pet_action) doPetAction(data.pet_action);
+                    appendMessageUI('ai', data.reply, true);
+                    if (data.draw && data.draw.length > 0) drawAI(data.draw);
                 } else {
                     appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
                     setPetEmotion('sad');
