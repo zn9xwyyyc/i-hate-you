@@ -383,7 +383,7 @@ async function sendMessage(overrideText = null) {
             } else if (data.draw && data.draw.length > 0) {
                 drawAIBackground(data.draw);
             }
-                        if (data.actions && data.actions.length > 0) {
+            if (data.actions && data.actions.length > 0) {
                 sendActionsToPC(data.actions);
             }
         } else {
@@ -475,6 +475,7 @@ document.getElementById('set-ai-lang').value = savedLang;
 renderChatList();
 if (Object.keys(chats).length === 0) newChatBtn.click();
 else loadChat(Object.keys(chats).pop());
+
 // --- УПРАВЛЕНИЕ ПК ---
 const pcToggle = document.getElementById('pc-toggle');
 const pcSlider = document.getElementById('pc-toggle-slider');
