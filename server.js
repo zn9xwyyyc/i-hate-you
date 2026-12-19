@@ -8,6 +8,15 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
+// --- CORS: разрешаем запросы с GitHub Pages и других доменов ---
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 app.use(express.static(__dirname));
@@ -16,19 +25,18 @@ app.post('/api/chat', async (req, res) => {
     const userMessage = req.body.message;
     const language = req.body.language || 'ru';
     const length = req.body.length || 3;
-    const apiKey = process.env.AI_API_KEY; 
+    const apiKey = process.env.AI_API_KEY;
 
     if (!apiKey) {
         return res.status(500).json({ error: 'API ключ не настроен!' });
     }
 
     try {
-        const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions'; 
-        
+        const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
+
         let lengthInstruction = length == 1 ? "Отвечай очень коротко." : length == 5 ? "Отвечай очень подробно." : "";
         const langInstruction = language === 'ru' ? "Отвечай на русском." : "Answer in English.";
-        
-        // Жесткая инструкция для JSON и SVG
+
         const systemPrompt = `Ты Exi — ИИ-ассистент. ${langInstruction} ${lengthInstruction}
 Ты ДОЛЖЕН возвращать ответ СТРОГО в формате JSON (без markdown-обёрток, без \`\`\`json):
 {
@@ -38,7 +46,6 @@ app.post('/api/chat', async (req, res) => {
 }
 Если пользователь просит нарисовать что-то (например: "нарисуй кота", "нарисуй дом", "нарисуй график"), помести в поле "reply" ТОЛЬКО валидный SVG-код (начинающийся с <svg и заканчивающийся </svg>), без лишних слов и без markdown. Используй viewBox="0 0 200 200", примитивы circle, rect, path, line, polygon. В поле "emotion" выбери "happy", "bubble" — "🎨".`;
 
-        // Добавляем reasoning_effort: "low" для ускорения
         const response = await fetch(apiUrl, {
             method: 'POST',
             headers: {
@@ -51,7 +58,7 @@ app.post('/api/chat', async (req, res) => {
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: userMessage }
                 ],
-                reasoning_effort: "low" // Ключевой параметр для скорости
+                reasoning_effort: "low"
             })
         });
 
@@ -62,23 +69,21 @@ app.post('/api/chat', async (req, res) => {
         }
 
         const data = await response.json();
-        
+
         if (data.choices && data.choices[0] && data.choices[0].message) {
             let content = data.choices[0].message.content.trim();
-            
-            // На всякий случай чистим от markdown-обёрток, если ИИ их добавил
+
             content = content.replace(/^```json\n?/, '').replace(/^```\n?/, '').replace(/```$/, '').trim();
-            
+
             try {
                 const parsed = JSON.parse(content);
                 res.json(parsed);
             } catch (parseError) {
-                // Если ИИ не смог вернуть валидный JSON, отдаем как есть
                 console.error("JSON parse error, raw content:", content);
-                res.json({ 
-                    reply: content, 
-                    emotion: "neutral", 
-                    bubble: "..." 
+                res.json({
+                    reply: content,
+                    emotion: "neutral",
+                    bubble: "..."
                 });
             }
         } else {
