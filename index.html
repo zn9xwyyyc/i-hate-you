@@ -181,6 +181,21 @@
             border-bottom-left-radius: 2px;
         }
 
+        /* Стили для SVG рисунков в чате */
+        .svg-container {
+            background: #222;
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            max-width: 250px;
+        }
+        .svg-container svg {
+            max-width: 100%;
+            height: auto;
+        }
+
         /* Индикатор загрузки (Точки) */
         .typing-dots { display: flex; gap: 4px; align-items: center; height: 20px; }
         .typing-dots span {
@@ -273,8 +288,8 @@
             width: var(--pet-size);
             height: var(--pet-size);
             z-index: 50;
-            pointer-events: none; /* Отключаем перетаскивание */
-            animation: float 3s ease-in-out infinite; /* Легкое парение */
+            pointer-events: none;
+            animation: float 3s ease-in-out infinite;
         }
         @keyframes float {
             0% { transform: translateY(0); }
@@ -292,7 +307,7 @@
             transition: transform 0.3s;
         }
         .pet-face {
-            font-size: calc(var(--pet-size) * 0.3); /* Размер лица зависит от размера шарика */
+            font-size: calc(var(--pet-size) * 0.3);
             font-weight: bold;
             color: #000;
             user-select: none;
@@ -308,7 +323,6 @@
         }
         .pet-bubble.show { opacity: 1; }
         
-        /* Анимация подпрыгивания при ответе */
         .pet-jump { animation: jump 0.5s ease; }
         @keyframes jump {
             0% { transform: translateY(0); }
@@ -376,7 +390,6 @@
         <button id="new-chat-btn">+ Новый чат</button>
         <div id="chat-list"></div>
         
-        <!-- Нижние инструменты -->
         <div class="bottom-tools">
             <button id="draw-btn" class="tool-btn" title="Рисовать">
                 <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
@@ -391,9 +404,8 @@
         <div id="top-bar">exi.ai</div>
         <div id="chat-container"></div>
 
-        <!-- Питомец -->
         <div id="pet-container">
-            <div class="pet-bubble" id="pet-bubble">?</div>
+            <div class="pet-bubble" id="pet-bubble"></div>
             <div class="pet-body">
                 <div class="pet-face" id="pet-face">•_•</div>
             </div>
@@ -404,7 +416,6 @@
             <button id="send-btn">Отправить</button>
         </div>
 
-        <!-- Окно рисования -->
         <div id="canvas-container">
             <canvas id="drawing-canvas" width="600" height="400"></canvas>
             <div class="canvas-controls">
@@ -414,7 +425,6 @@
             </div>
         </div>
 
-        <!-- ОКНО НАСТРОЕК -->
         <div id="settings-modal">
             <div class="modal-content">
                 <h3>Настройки Exi</h3>
@@ -571,7 +581,7 @@
             renderChatList();
             if (chats[id]) {
                 chats[id].messages.forEach(msg => {
-                    appendMessageUI(msg.role, msg.content, false);
+                    appendMessageUI(msg.role, msg.content, false, msg.emotion, msg.bubble);
                 });
             }
             if (window.MathJax) MathJax.typesetPromise();
@@ -582,20 +592,29 @@
             chats[currentChatId] = { messages: [] };
             saveChats();
             chatContainer.innerHTML = '';
+            setPetState('neutral', '•_•', '');
             userInput.focus();
         };
 
-        // --- АНИМАЦИЯ ТЕКСТА ---
+        // --- АНИМАЦИЯ ТЕКСТА И РЕНДЕР ---
         let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
 
-        function appendMessageUI(role, text, animate = false) {
+        function appendMessageUI(role, text, animate = false, emotion = null, bubble = null) {
             const div = document.createElement('div');
             div.className = 'message ' + role;
             
-            const isFormula = text.includes('$') || text.includes('\\(');
+            const isSVG = role === 'ai' && text.trim().startsWith('<svg');
+            const isFormula = !isSVG && (text.includes('$') || text.includes('\\('));
 
             if (role === 'ai' && animate) {
-                if (isFormula) {
+                if (isSVG) {
+                    const svgContainer = document.createElement('div');
+                    svgContainer.className = 'svg-container';
+                    svgContainer.innerHTML = text;
+                    div.appendChild(svgContainer);
+                    chatContainer.appendChild(div);
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                } else if (isFormula) {
                     div.innerHTML = text;
                     chatContainer.appendChild(div);
                     if (window.MathJax) MathJax.typesetPromise([div]);
@@ -624,30 +643,48 @@
                     }
                 }
             } else {
-                div.innerHTML = text;
+                if (isSVG) {
+                    const svgContainer = document.createElement('div');
+                    svgContainer.className = 'svg-container';
+                    svgContainer.innerHTML = text;
+                    div.appendChild(svgContainer);
+                } else {
+                    div.innerHTML = text;
+                }
                 chatContainer.appendChild(div);
                 if (isFormula && window.MathJax) MathJax.typesetPromise([div]);
                 chatContainer.scrollTop = chatContainer.scrollHeight;
             }
         }
 
-        // --- ПИТОМЕЦ (ТОЛЬКО АНИМАЦИИ) ---
+        // --- ПИТОМЕЦ (УПРАВЛЯЕТСЯ ИИ) ---
         const petContainer = document.getElementById('pet-container');
         const petFace = document.getElementById('pet-face');
         const petBubble = document.getElementById('pet-bubble');
 
-        function setPetState(state) {
-            if (state === 'think') {
-                petFace.textContent = 'O_O';
-                petBubble.textContent = '?';
+        const emotionMap = {
+            'happy': '^_^',
+            'sad': 'T_T',
+            'surprised': 'O_O',
+            'thinking': '>_<',
+            'neutral': '•_•',
+            'angry': '>:(', 
+            'cool': 'B-)'
+        };
+
+        function setPetState(emotion, customFace = null, customBubble = null) {
+            const face = customFace || emotionMap[emotion] || '•_•';
+            petFace.textContent = face;
+            
+            if (customBubble) {
+                petBubble.textContent = customBubble;
                 petBubble.classList.add('show');
-            } else if (state === 'answer') {
-                petFace.textContent = '^_^';
-                petBubble.textContent = '!';
-                petBubble.classList.add('show');
-                petContainer.classList.add('pet-jump'); // Подпрыгивает
+                if (emotion === 'happy' || emotion === 'surprised') {
+                    petContainer.classList.add('pet-jump');
+                } else {
+                    petContainer.classList.remove('pet-jump');
+                }
             } else {
-                petFace.textContent = '•_•';
                 petBubble.classList.remove('show');
                 petContainer.classList.remove('pet-jump');
             }
@@ -667,16 +704,14 @@
             userInput.disabled = true;
             sendBtn.disabled = true;
 
-            setPetState('think');
+            setPetState('thinking', 'O_O', '?');
 
-            // Индикатор загрузки
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'message ai';
             loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
             chatContainer.appendChild(loadingDiv);
             chatContainer.scrollTop = chatContainer.scrollHeight;
 
-            // Получаем настройки ИИ
             const aiLength = localStorage.getItem('exi_ai_length') || '3';
             const aiLang = localStorage.getItem('exi_ai_lang') || 'ru';
 
@@ -695,19 +730,28 @@
                 loadingDiv.remove();
 
                 if (data.reply) {
-                    chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
+                    chats[currentChatId].messages.push({ 
+                        role: 'ai', 
+                        content: data.reply,
+                        emotion: data.emotion,
+                        bubble: data.bubble
+                    });
                     saveChats();
-                    setPetState('answer');
+                    
+                    setPetState(data.emotion || 'neutral', null, data.bubble || null);
                     appendMessageUI('ai', data.reply, true);
-                    setTimeout(() => setPetState('idle'), 3000);
+                    
+                    setTimeout(() => {
+                        setPetState('neutral', '•_•', null);
+                    }, 4000);
                 } else {
                     appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
-                    setPetState('idle');
+                    setPetState('sad', 'T_T', '!');
                 }
             } catch (err) {
                 loadingDiv.remove();
                 appendMessageUI('ai', 'Ошибка соединения с сервером.');
-                setPetState('idle');
+                setPetState('sad', 'T_T', '!');
             } finally {
                 userInput.disabled = false;
                 sendBtn.disabled = false;
@@ -776,7 +820,6 @@
         const settingsModal = document.getElementById('settings-modal');
         const closeSettings = document.getElementById('close-settings');
 
-        // Аккордеон
         const accordions = document.getElementsByClassName("accordion");
         for (let i = 0; i < accordions.length; i++) {
             accordions[i].addEventListener("click", function() {
@@ -789,7 +832,6 @@
         settingsBtn.onclick = () => settingsModal.style.display = 'flex';
         closeSettings.onclick = () => settingsModal.style.display = 'none';
 
-        // Обновление подписи длины
         const lengthSlider = document.getElementById('set-ai-length');
         const lengthVal = document.getElementById('length-val');
         lengthSlider.addEventListener('input', (e) => {
@@ -848,10 +890,9 @@
         const animSelect = document.getElementById('set-anim');
         if(animSelect) animSelect.value = currentAnim;
 
-        // Восстанавливаем настройки ИИ
         const savedLength = localStorage.getItem('exi_ai_length') || '3';
         document.getElementById('set-ai-length').value = savedLength;
-        lengthSlider.dispatchEvent(new Event('input')); // Обновляем текст
+        lengthSlider.dispatchEvent(new Event('input'));
 
         const savedLang = localStorage.getItem('exi_ai_lang') || 'ru';
         document.getElementById('set-ai-lang').value = savedLang;
