@@ -72,7 +72,17 @@ router.post('/chat', async (req, res) => {
       try {
         parsed = JSON.parse(content);
       } catch (e) {
-        parsed = { reply: content, emotion: 'neutral', emotion_sequence: [], pet_action: 'none', pet_style: null, message_action: 'none', ui_action: 'none', draw: [] };
+        parsed = {
+          reply: content,
+          emotion: 'neutral',
+          emotion_sequence: [],
+          pet_action: 'none',
+          pet_style: null,
+          message_action: 'none',
+          ui_action: 'none',
+          draw: [],
+          animation: []
+        };
       }
 
       if (!parsed.reply) parsed.reply = content;
@@ -83,6 +93,7 @@ router.post('/chat', async (req, res) => {
       if (!parsed.message_action) parsed.message_action = 'none';
       if (!parsed.ui_action) parsed.ui_action = 'none';
       if (!parsed.draw) parsed.draw = [];
+      if (!parsed.animation) parsed.animation = [];
 
       return res.json(parsed);
     } catch (error) {
