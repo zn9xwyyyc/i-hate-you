@@ -507,10 +507,24 @@
                 if (data.reply) {
                     chats[currentChatId].messages.push({ role: 'ai', content: data.reply, emotion: data.emotion });
                     saveChats();
-                    setPetEmotion(data.emotion || 'neutral');
-                    appendMessageUI('ai', data.reply, true);
-                    if (data.draw && data.draw.length > 0) drawAI(data.draw);
-                    setTimeout(() => setPetEmotion('neutral'), 4000);
+if (data.emotion_sequence && data.emotion_sequence.length > 0) {
+    let i = 0;
+    function playSeq() {
+        if (i < data.emotion_sequence.length) {
+            setPetEmotion(data.emotion_sequence[i]);
+            i++;
+            setTimeout(playSeq, 800);
+        } else {
+            setPetEmotion(data.emotion || 'neutral');
+        }
+    }
+    playSeq();
+} else {
+    setPetEmotion(data.emotion || 'neutral');
+}
+appendMessageUI('ai', data.reply, true);
+if (data.draw && data.draw.length > 0) drawAI(data.draw);
+setTimeout(() => setPetEmotion('neutral'), 4000);
                 } else {
                     appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
                     setPetEmotion('sad');
