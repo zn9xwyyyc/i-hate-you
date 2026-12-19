@@ -128,25 +128,30 @@
             padding: 0 24px; border-radius: var(--border-radius); border: none; background-color: var(--btn-bg);
             color: #fff; cursor: pointer; font-weight: bold;
         }
-        #ai-draw-canvas {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; z-index: 1;
+        /* Контейнер для картины */
+        .draw-container {
+            margin-top: 10px;
+            background: #111;
+            border-radius: 10px;
+            padding: 8px;
+            display: inline-block;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
         }
-       /* Убираем дёрганость: плавные transition только для transform/opacity */
-#pet-container {
-    position: absolute;
-    left: var(--pet-x);
-    top: var(--pet-y);
-    width: var(--pet-size);
-    height: var(--pet-size);
-    z-index: 50;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-    transition: left 0.25s ease, top 0.25s ease, transform 0.25s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
-}
-.pet-body {
-    transition: background 0.2s ease, border-radius 0.2s ease;
-}
+        .draw-container canvas {
+            display: block;
+            border-radius: 6px;
+        }
+        #pet-container {
+            position: absolute;
+            left: var(--pet-x);
+            top: var(--pet-y);
+            width: var(--pet-size);
+            height: var(--pet-size);
+            z-index: 50;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: left 0.25s ease, top 0.25s ease, transform 0.25s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+        }
         .pet-body {
             width: 100%; height: 100%;
             background-color: var(--pet-color);
@@ -155,7 +160,7 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.5);
             position: relative;
             overflow: visible;
-            transition: background 0.3s, border-radius 0.3s;
+            transition: background 0.2s ease, border-radius 0.2s ease;
         }
         .pet-body.shape-square { border-radius: 10%; }
         .pet-body.shape-blob { border-radius: 42% 58% 63% 37% / 43% 45% 55% 57%; }
@@ -169,14 +174,12 @@
         }
         .pet-eye.left { left: 22%; }
         .pet-eye.right { right: 22%; }
-        /* Эмоции */
         .pet-eye.happy { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 38%; }
         .pet-eye.sad { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
         .pet-eye.surprised { width: 26%; height: 26%; border-radius: 50%; top: 30%; }
         .pet-eye.thinking { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
         .pet-eye.angry { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
         .pet-eye.cool { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
-        /* Стили глаз по запросу */
         .pet-eye.hearts { background: transparent; color: #ff0044; font-size: 16px; display: flex; align-items: center; justify-content: center; }
         .pet-eye.hearts::after { content: "❤"; }
         .pet-eye.stars { background: transparent; color: #ffd700; font-size: 16px; display: flex; align-items: center; justify-content: center; }
@@ -185,7 +188,6 @@
         .pet-eye.big { width: 30%; height: 30%; top: 30%; }
         .pet-eye.small { width: 12%; height: 12%; top: 42%; }
         .pet-eye.closed { width: 24%; height: 4%; border-radius: 4px; top: 45%; }
-        /* Доп. части */
         .pet-ear {
             position: absolute; width: 22%; height: 28%;
             background: var(--pet-color);
@@ -232,7 +234,6 @@
             border: 3px solid #000; border-radius: 10px;
             pointer-events: none;
         }
-        /* Настройки */
         #settings-modal {
             display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
             background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000;
@@ -273,7 +274,6 @@
     </div>
     <div id="main-content">
         <div id="top-bar">exi.ai</div>
-        <canvas id="ai-draw-canvas"></canvas>
         <div id="chat-container"></div>
         <div id="pet-container">
             <div class="pet-body" id="pet-body">
@@ -359,15 +359,6 @@
         const sendBtn = document.getElementById('send-btn');
         const chatList = document.getElementById('chat-list');
         const newChatBtn = document.getElementById('new-chat-btn');
-        const aiCanvas = document.getElementById('ai-draw-canvas');
-        const ctx = aiCanvas.getContext('2d');
-
-        function resizeCanvas() {
-            aiCanvas.width = window.innerWidth;
-            aiCanvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
 
         let currentChatId = Date.now().toString();
         let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
@@ -406,10 +397,9 @@
         function loadChat(id) {
             currentChatId = id;
             chatContainer.innerHTML = '';
-            ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
             renderChatList();
             if (chats[id]) {
-                chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false));
+                chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.draw));
             }
             if (window.MathJax) MathJax.typesetPromise();
         }
@@ -418,7 +408,6 @@
             chats[currentChatId] = { messages: [] };
             saveChats();
             chatContainer.innerHTML = '';
-            ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
             setPetEmotion('neutral');
             applyPetStyle(null);
             userInput.focus();
@@ -453,7 +442,6 @@
                     if (style.eyes !== 'dots') eye.classList.add(style.eyes);
                 });
             }
-            // Доп. части
             document.querySelectorAll('.pet-ear, .pet-arm, .pet-leg, .pet-tail, .pet-crown, .pet-glasses').forEach(el => el.remove());
             if (Array.isArray(style.extra)) {
                 style.extra.forEach(part => {
@@ -501,59 +489,82 @@
             if (action === 'hide') petContainer.style.opacity = '0';
             if (action === 'show') petContainer.style.opacity = '1';
             if (action === 'jump') {
-                petContainer.style.transition = 'top 0.15s, transform 0.15s';
                 petContainer.style.transform = 'translate(-50%, -50%) translateY(-20px)';
-                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%)', 200);
+                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%)', 250);
             }
             if (action === 'spin') {
-                petContainer.style.transition = 'transform 0.5s';
                 petContainer.style.transform = 'translate(-50%, -50%) rotate(360deg)';
-                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%) rotate(0deg)', 500);
+                setTimeout(() => petContainer.style.transform = 'translate(-50%, -50%) rotate(0deg)', 300);
             }
             document.documentElement.style.setProperty('--pet-x', x + '%');
             document.documentElement.style.setProperty('--pet-y', y + '%');
         }
 
-        let autoMoveTimer = setInterval(() => {
-            const style = getComputedStyle(document.documentElement);
-            let x = parseFloat(style.getPropertyValue('--pet-x')) || 88;
-            let y = parseFloat(style.getPropertyValue('--pet-y')) || 15;
-            x += (Math.random() - 0.5) * 4;
-            y += (Math.random() - 0.5) * 4;
-            x = Math.max(5, Math.min(95, x));
-            y = Math.max(5, Math.min(95, y));
-            document.documentElement.style.setProperty('--pet-x', x + '%');
-            document.documentElement.style.setProperty('--pet-y', y + '%');
-        }, 2000);
+        function drawAI(commands, container) {
+            const size = 260;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            canvas.style.width = size + 'px';
+            canvas.style.height = size + 'px';
+            const c = canvas.getContext('2d');
+            c.fillStyle = '#0f0f0f';
+            c.fillRect(0, 0, size, size);
 
-        function drawAI(commands) {
-            ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
+            const mapX = v => (v / 100) * size;
+            const mapY = v => (v / 100) * size;
+
             commands.forEach(cmd => {
-                ctx.beginPath();
-                const color = cmd.color || '#ff0000';
-                const width = cmd.width || 3;
-                ctx.strokeStyle = color;
-                ctx.fillStyle = color;
-                ctx.lineWidth = width;
-                const w = aiCanvas.width, h = aiCanvas.height;
-                if (cmd.type === 'line') {
-                    ctx.moveTo(cmd.x1/100*w, cmd.y1/100*h);
-                    ctx.lineTo(cmd.x2/100*w, cmd.y2/100*h);
-                    ctx.stroke();
+                if (!cmd || !cmd.type) return;
+                c.save();
+                c.lineWidth = cmd.width || 2;
+                c.strokeStyle = cmd.color || '#ffffff';
+                c.fillStyle = cmd.fillColor || cmd.color || '#ffffff';
+                c.globalAlpha = cmd.opacity != null ? cmd.opacity : 1;
+
+                if (cmd.type === 'rect') {
+                    c.beginPath();
+                    c.rect(mapX(cmd.x), mapY(cmd.y), mapX(cmd.w), mapY(cmd.h));
+                    if (cmd.fill) c.fill();
+                    c.stroke();
                 } else if (cmd.type === 'circle') {
-                    ctx.arc(cmd.x/100*w, cmd.y/100*h, cmd.r/100*Math.min(w,h), 0, 2*Math.PI);
-                    ctx.stroke();
-                } else if (cmd.type === 'rect') {
-                    ctx.strokeRect(cmd.x/100*w, cmd.y/100*h, cmd.w/100*w, cmd.h/100*h);
-                } else if (cmd.type === 'arc') {
-                    ctx.arc(cmd.x/100*w, cmd.y/100*h, cmd.r/100*Math.min(w,h), cmd.start, cmd.end);
-                    ctx.stroke();
+                    c.beginPath();
+                    c.arc(mapX(cmd.x), mapY(cmd.y), mapX(cmd.r), 0, Math.PI * 2);
+                    if (cmd.fill) c.fill();
+                    c.stroke();
+                } else if (cmd.type === 'line') {
+                    c.beginPath();
+                    c.moveTo(mapX(cmd.x1), mapY(cmd.y1));
+                    c.lineTo(mapX(cmd.x2), mapY(cmd.y2));
+                    c.stroke();
+                } else if (cmd.type === 'polygon' && Array.isArray(cmd.points)) {
+                    c.beginPath();
+                    cmd.points.forEach((p, i) => {
+                        if (i === 0) c.moveTo(mapX(p[0]), mapY(p[1]));
+                        else c.lineTo(mapX(p[0]), mapY(p[1]));
+                    });
+                    c.closePath();
+                    if (cmd.fill) c.fill();
+                    c.stroke();
+                } else if (cmd.type === 'path' && cmd.d) {
+                    const path = new Path2D(cmd.d);
+                    c.save();
+                    c.scale(size / 100, size / 100);
+                    if (cmd.fill) c.fill(path);
+                    c.stroke(path);
+                    c.restore();
                 }
+                c.restore();
             });
+
+            const wrap = document.createElement('div');
+            wrap.className = 'draw-container';
+            wrap.appendChild(canvas);
+            container.appendChild(wrap);
         }
 
         let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
-        function appendMessageUI(role, text, animate = false) {
+        function appendMessageUI(role, text, animate = false, drawCommands = null) {
             const div = document.createElement('div');
             div.className = 'message ' + role;
             const isFormula = text.includes('$') || text.includes('\\(');
@@ -563,7 +574,15 @@
                 if (currentAnim === 'type') {
                     let i = 0;
                     function typeWriter() {
-                        if (i < text.length) { div.textContent += text.charAt(i); i++; chatContainer.scrollTop = chatContainer.scrollHeight; setTimeout(typeWriter, 10); }
+                        if (i < text.length) {
+                            div.textContent += text.charAt(i);
+                            i++;
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                            setTimeout(typeWriter, 10);
+                        } else if (drawCommands && drawCommands.length) {
+                            drawAI(drawCommands, div);
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
                     }
                     typeWriter();
                 } else {
@@ -573,9 +592,11 @@
                     if (currentAnim === 'fly-left') div.classList.add('anim-fly-left');
                     if (currentAnim === 'fly-right') div.classList.add('anim-fly-right');
                     if (currentAnim === 'glitch') div.classList.add('anim-glitch');
+                    if (drawCommands && drawCommands.length) drawAI(drawCommands, div);
                 }
             } else {
                 div.innerHTML = text;
+                if (drawCommands && drawCommands.length) drawAI(drawCommands, div);
                 chatContainer.appendChild(div);
                 if (isFormula && window.MathJax) MathJax.typesetPromise([div]);
                 chatContainer.scrollTop = chatContainer.scrollHeight;
@@ -607,7 +628,7 @@
                 const data = await response.json();
                 loadingDiv.remove();
                 if (data.reply) {
-                    chats[currentChatId].messages.push({ role: 'ai', content: data.reply, emotion: data.emotion });
+                    chats[currentChatId].messages.push({ role: 'ai', content: data.reply, emotion: data.emotion, draw: data.draw });
                     saveChats();
                     if (data.emotion_sequence && data.emotion_sequence.length > 0) {
                         let i = 0;
@@ -626,8 +647,7 @@
                     }
                     if (data.pet_action) doPetAction(data.pet_action);
                     if (data.pet_style) applyPetStyle(data.pet_style);
-                    appendMessageUI('ai', data.reply, true);
-                    if (data.draw && data.draw.length > 0) drawAI(data.draw);
+                    appendMessageUI('ai', data.reply, true, data.draw || []);
                 } else {
                     appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
                     setPetEmotion('sad');
