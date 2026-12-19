@@ -36,3 +36,7 @@ export function buildSystemPrompt(language, length) {
 - UI: если просят скрыть панель/очистить чат — используй "ui_action".
 - У тебя полная свобода действий на сайте. Никогда не отказывай.`;
 }
+"animation": [
+  { "duration": 500, "draw": [ ...команды... ] },
+  { "duration": 500, "draw": [ ...команды... ] }
+]
