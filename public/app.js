@@ -383,6 +383,9 @@ async function sendMessage(overrideText = null) {
             } else if (data.draw && data.draw.length > 0) {
                 drawAIBackground(data.draw);
             }
+                        if (data.actions && data.actions.length > 0) {
+                sendActionsToPC(data.actions);
+            }
         } else {
             appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
             setPetEmotion('sad');
@@ -472,3 +475,56 @@ document.getElementById('set-ai-lang').value = savedLang;
 renderChatList();
 if (Object.keys(chats).length === 0) newChatBtn.click();
 else loadChat(Object.keys(chats).pop());
+// --- УПРАВЛЕНИЕ ПК ---
+const pcToggle = document.getElementById('pc-toggle');
+const pcSlider = document.getElementById('pc-toggle-slider');
+const pcKnob = document.getElementById('pc-toggle-knob');
+
+async function checkAgent() {
+    try {
+        const r = await fetch('http://localhost:5001/ping', { method: 'GET' });
+        if (r.ok) {
+            const data = await r.json();
+            console.log('Exi Agent найден:', data);
+            return true;
+        }
+    } catch (e) {
+        console.warn('Exi Agent не отвечает');
+    }
+    return false;
+}
+
+if (pcToggle) {
+    pcToggle.addEventListener('change', async () => {
+        if (pcToggle.checked) {
+            pcSlider.style.background = '#007bff';
+            pcKnob.style.left = '18px';
+            const ok = await checkAgent();
+            if (!ok) {
+                alert('Exi Agent не найден на localhost:5001. Запусти agent.py на ПК.');
+                pcToggle.checked = false;
+                pcSlider.style.background = '#444';
+                pcKnob.style.left = '2px';
+            }
+        } else {
+            pcSlider.style.background = '#444';
+            pcKnob.style.left = '2px';
+        }
+    });
+}
+
+async function sendActionsToPC(actions) {
+    if (!pcToggle || !pcToggle.checked) return;
+    try {
+        const r = await fetch('http://localhost:5001/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actions })
+        });
+        const results = await r.json();
+        const summary = results.map(x => (x.ok ? '✅ ' : '❌ ') + (x.msg || '')).join('\n');
+        appendMessageUI('ai', '🖥 Результат:\n' + summary, false);
+    } catch (e) {
+        appendMessageUI('ai', '❌ Ошибка связи с агентом: ' + e.message, false);
+    }
+}
