@@ -27,12 +27,18 @@ app.post('/api/chat', async (req, res) => {
         
         let lengthInstruction = length == 1 ? "Отвечай очень коротко." : length == 5 ? "Отвечай очень подробно." : "";
         const langInstruction = language === 'ru' ? "Отвечай на русском." : "Answer in English.";
-        const systemPrompt = `Ты Exi. ${langInstruction} ${lengthInstruction}`;
+        
+        // Жесткая инструкция для JSON и SVG
+        const systemPrompt = `Ты Exi — ИИ-ассистент. ${langInstruction} ${lengthInstruction}
+Ты ДОЛЖЕН возвращать ответ СТРОГО в формате JSON (без markdown-обёрток, без \`\`\`json):
+{
+  "reply": "Твой текстовый ответ здесь",
+  "emotion": "одно из: happy, sad, surprised, thinking, neutral, angry, cool",
+  "bubble": "короткий символ или текст над шариком (например: !, ?, ..., <3, Zzz, ...)"
+}
+Если пользователь просит нарисовать что-то (например: "нарисуй кота", "нарисуй дом", "нарисуй график"), помести в поле "reply" ТОЛЬКО валидный SVG-код (начинающийся с <svg и заканчивающийся </svg>), без лишних слов и без markdown. Используй viewBox="0 0 200 200", примитивы circle, rect, path, line, polygon. В поле "emotion" выбери "happy", "bubble" — "🎨".`;
 
-        // Добавляем таймаут (30 секунд), чтобы не висеть вечно
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
-
+        // Добавляем reasoning_effort: "low" для ускорения
         const response = await fetch(apiUrl, {
             method: 'POST',
             headers: {
@@ -44,35 +50,39 @@ app.post('/api/chat', async (req, res) => {
                 messages: [
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: userMessage }
-                ]
-            }),
-            signal: controller.signal // Передаём сигнал для отмены
+                ],
+                reasoning_effort: "low" // Ключевой параметр для скорости
+            })
         });
-        
-        clearTimeout(timeoutId);
 
-        // Если Munito вернул ошибку (например, 429 лимит или 503 перегрузка)
         if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            let errorMsg = `Ошибка API: ${response.status}`;
-            
-            if (response.status === 429) {
-                errorMsg = 'Слишком много запросов! Подожди минуту или проверь лимиты в Munito.';
-            } else if (response.status === 503) {
-                errorMsg = 'Munito перегружен. Попробуй позже.';
-            } else if (errorData.error && errorData.error.message) {
-                errorMsg = errorData.error.message;
-            }
-            
-            return res.status(response.status).json({ error: errorMsg });
+            const errData = await response.json().catch(() => ({}));
+            if (response.status === 429) return res.status(429).json({ error: 'Лимит запросов. Подожди.' });
+            return res.status(response.status).json({ error: `Ошибка API: ${response.status}`, details: errData });
         }
 
         const data = await response.json();
         
         if (data.choices && data.choices[0] && data.choices[0].message) {
-            res.json({ reply: data.choices[0].message.content });
+            let content = data.choices[0].message.content.trim();
+            
+            // На всякий случай чистим от markdown-обёрток, если ИИ их добавил
+            content = content.replace(/^```json\n?/, '').replace(/^```\n?/, '').replace(/```$/, '').trim();
+            
+            try {
+                const parsed = JSON.parse(content);
+                res.json(parsed);
+            } catch (parseError) {
+                // Если ИИ не смог вернуть валидный JSON, отдаем как есть
+                console.error("JSON parse error, raw content:", content);
+                res.json({ 
+                    reply: content, 
+                    emotion: "neutral", 
+                    bubble: "..." 
+                });
+            }
         } else {
-            res.status(500).json({ error: 'Неизвестный формат ответа от API' });
+            res.status(500).json({ error: 'Неизвестный ответ от API' });
         }
 
     } catch (error) {
