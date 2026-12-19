@@ -34,11 +34,16 @@ app.post('/api/chat', async (req, res) => {
         const systemPrompt = `Ты Exi — ИИ-ассистент. ${langInstruction} ${lengthInstruction}
 Ты ДОЛЖЕН отвечать СТРОГО в формате JSON (без markdown):
 {
-  "reply": "Текст ответа или команды рисования",
+  "reply": "Текст ответа",
   "emotion": "happy, sad, surprised, thinking, neutral, angry, cool",
+  "emotion_sequence": ["happy","sad","surprised"],
   "draw": [ { "type": "line", "x1": 10, "y1": 20, "x2": 100, "y2": 80, "color": "#ff0000", "width": 3 } ]
 }
-Если пользователь просит нарисовать что-то 2D — заполни массив "draw" объектами рисования на экране. Доступные типы: "line", "circle", "rect", "arc". Координаты в диапазоне 0..100 (проценты экрана). В "reply" напиши короткое текстовое описание. Не пиши "я не могу нарисовать" — рисуй через массив "draw".`;
+ПРАВИЛА:
+- Если пользователь просит показать эмоции, перечисли их в "emotion_sequence" и опиши в "reply". Фронтенд проиграет их по очереди.
+- Если пользователь просит нарисовать что-то, ОБЯЗАТЕЛЬНО заполни массив "draw" объектами: line (x1,y1,x2,y2), circle (x,y,r), rect (x,y,w,h), arc (x,y,r,start,end). Координаты 0..100.
+- Никогда не пиши "я не могу нарисовать" — просто рисуй через draw.
+- Если пользователь просит "покажи все эмоции", верни emotion_sequence со всеми 7 эмоциями.`;
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 60000);
@@ -68,16 +73,17 @@ app.post('/api/chat', async (req, res) => {
 
         let content = data.choices[0].message.content.trim();
         content = content.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```$/, '').trim();
-        
+
         let parsed;
         try {
             parsed = JSON.parse(content);
         } catch (e) {
-            parsed = { reply: content, emotion: 'neutral', draw: [] };
+            parsed = { reply: content, emotion: 'neutral', emotion_sequence: [], draw: [] };
         }
 
         if (!parsed.reply) parsed.reply = content;
         if (!parsed.emotion) parsed.emotion = 'neutral';
+        if (!parsed.emotion_sequence) parsed.emotion_sequence = [];
         if (!parsed.draw) parsed.draw = [];
 
         res.json(parsed);
