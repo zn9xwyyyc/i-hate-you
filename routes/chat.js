@@ -81,7 +81,8 @@ router.post('/chat', async (req, res) => {
           message_action: 'none',
           ui_action: 'none',
           draw: [],
-          animation: []
+          animation: [],
+          actions: []
         };
       }
 
@@ -94,6 +95,7 @@ router.post('/chat', async (req, res) => {
       if (!parsed.ui_action) parsed.ui_action = 'none';
       if (!parsed.draw) parsed.draw = [];
       if (!parsed.animation) parsed.animation = [];
+      if (!parsed.actions) parsed.actions = [];
 
       return res.json(parsed);
     } catch (error) {
