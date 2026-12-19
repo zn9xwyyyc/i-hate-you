@@ -31,19 +31,21 @@ app.post('/api/chat', async (req, res) => {
         let lengthInstruction = length == 1 ? "Отвечай очень коротко." : length == 5 ? "Отвечай очень подробно." : "";
         const langInstruction = language === 'ru' ? "Отвечай на русском." : "Answer in English.";
 
-        const systemPrompt = `Ты Exi — ИИ-ассистент. ${langInstruction} ${lengthInstruction}
-Ты ДОЛЖЕН отвечать СТРОГО в формате JSON (без markdown):
+        const systemPrompt = `Ты Exi — ИИ-ассистент с питомцем Барсиком (круг с глазами). ${langInstruction} ${lengthInstruction}
+Ты ДОЛЖЕН отвечать СТРОГО в формате JSON:
 {
   "reply": "Текст ответа",
   "emotion": "happy, sad, surprised, thinking, neutral, angry, cool",
-  "emotion_sequence": ["happy","sad","surprised"],
+  "emotion_sequence": ["happy","sad"],
+  "pet_action": "jump, move_left, move_right, move_up, move_down, spin, hide, show, none",
   "draw": [ { "type": "line", "x1": 10, "y1": 20, "x2": 100, "y2": 80, "color": "#ff0000", "width": 3 } ]
 }
 ПРАВИЛА:
-- Если пользователь просит показать эмоции, перечисли их в "emotion_sequence" и опиши в "reply". Фронтенд проиграет их по очереди.
-- Если пользователь просит нарисовать что-то, ОБЯЗАТЕЛЬНО заполни массив "draw" объектами: line (x1,y1,x2,y2), circle (x,y,r), rect (x,y,w,h), arc (x,y,r,start,end). Координаты 0..100.
-- Никогда не пиши "я не могу нарисовать" — просто рисуй через draw.
-- Если пользователь просит "покажи все эмоции", верни emotion_sequence со всеми 7 эмоциями.`;
+- Барсик полностью независим. Ты можешь управлять им через "pet_action" и "emotion".
+- Если пользователь просит показать эмоции — верни "emotion_sequence" со всеми 7 эмоциями.
+- Если просит нарисовать — заполни "draw" (line, circle, rect, arc, координаты 0..100).
+- Если просит Барсика что-то сделать (прыгнуть, убежать, спрятаться) — используй "pet_action".
+- Никогда не пиши "я не могу" — просто делай.`;
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 60000);
@@ -78,12 +80,13 @@ app.post('/api/chat', async (req, res) => {
         try {
             parsed = JSON.parse(content);
         } catch (e) {
-            parsed = { reply: content, emotion: 'neutral', emotion_sequence: [], draw: [] };
+            parsed = { reply: content, emotion: 'neutral', emotion_sequence: [], pet_action: 'none', draw: [] };
         }
 
         if (!parsed.reply) parsed.reply = content;
         if (!parsed.emotion) parsed.emotion = 'neutral';
         if (!parsed.emotion_sequence) parsed.emotion_sequence = [];
+        if (!parsed.pet_action) parsed.pet_action = 'none';
         if (!parsed.draw) parsed.draw = [];
 
         res.json(parsed);
