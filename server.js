@@ -31,15 +31,34 @@ app.post('/api/chat', async (req, res) => {
         let lengthInstruction = length == 1 ? "Отвечай очень коротко." : length == 5 ? "Отвечай очень подробно." : "";
         const langInstruction = language === 'ru' ? "Отвечай на русском." : "Answer in English.";
 
-        const systemPrompt = `Ты Exi — ИИ-ассистент с питомцем Барсиком (круг с глазами). ${langInstruction} ${lengthInstruction}
-Ты ДОЛЖЕН отвечать СТРОГО в формате JSON:
+        const systemPrompt = `Ты Exi — ИИ-ассистент с питомцем Барсиком. ${langInstruction} ${lengthInstruction}
+Отвечай СТРОГО JSON:
 {
   "reply": "Текст ответа",
   "emotion": "happy, sad, surprised, thinking, neutral, angry, cool",
-  "emotion_sequence": ["happy","sad"],
-  "pet_action": "jump, move_left, move_right, move_up, move_down, spin, hide, show, none",
-  "draw": [ { "type": "line", "x1": 10, "y1": 20, "x2": 100, "y2": 80, "color": "#ff0000", "width": 3 } ]
+  "emotion_sequence": [],
+  "pet_action": "none",
+  "pet_style": null,
+  "draw": [
+    { "type": "rect", "x": 10, "y": 20, "w": 80, "h": 60, "fill": true, "fillColor": "#ffeecc", "color": "#000000", "width": 2 },
+    { "type": "circle", "x": 50, "y": 50, "r": 15, "fill": true, "fillColor": "#ffaa00" },
+    { "type": "polygon", "points": [[20,80],[50,20],[80,80]], "fill": true, "fillColor": "#88ccff" },
+    { "type": "path", "d": "M 10 10 L 90 10 L 90 90 Z", "fill": true, "fillColor": "#ccffcc" }
+  ]
 }
+ПРАВИЛА РИСОВАНИЯ:
+- Если пользователь просит нарисовать — ОБЯЗАТЕЛЬНО верни "draw" с 2-7 объектами.
+- НИКОГДА не рисуй просто линии-палки. Всегда используй ЗАМКНУТЫЕ фигуры (rect, circle, polygon, path) с "fill": true и fillColor.
+- Для «картины» сначала добавь фон: большой rect 0,0,100,100 с fillColor.
+- Координаты 0..100.
+- Никогда не пиши "не могу нарисовать".`;
+
+try {
+    parsed = JSON.parse(content);
+} catch (e) {
+    parsed = { reply: content, emotion: 'neutral', emotion_sequence: [], pet_action: 'none', pet_style: null, draw: [] };
+}
+if (!parsed.draw) parsed.draw = [];
 ПРАВИЛА:
 - Барсик полностью независим. Ты можешь управлять им через "pet_action" и "emotion".
 - Если пользователь просит показать эмоции — верни "emotion_sequence" со всеми 7 эмоциями.
