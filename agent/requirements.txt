@@ -5,5 +5,5 @@ vosk==0.3.45
 sounddevice==0.4.6
 edge-tts==6.1.9
 pyautogui==0.9.54
-Pillow==10.2.0
+Pillow
 requests==2.31.0
