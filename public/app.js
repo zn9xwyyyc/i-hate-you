@@ -14,6 +14,12 @@ window.addEventListener('resize', () => { resizeCanvas(); redrawLast(); });
 resizeCanvas();
 
 let lastDrawCommands = [];
+let animTimer = null;
+
+function stopAnimation() {
+    if (animTimer) clearTimeout(animTimer);
+    animTimer = null;
+}
 
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
@@ -54,6 +60,7 @@ function renderChatList() {
 function loadChat(id) {
     currentChatId = id;
     chatContainer.innerHTML = '';
+    stopAnimation();
     lastDrawCommands = [];
     clearDraw();
     renderChatList();
@@ -68,6 +75,7 @@ newChatBtn.onclick = () => {
     chats[currentChatId] = { messages: [] };
     saveChats();
     chatContainer.innerHTML = '';
+    stopAnimation();
     clearDraw();
     setPetEmotion('neutral');
     applyPetStyle(null);
@@ -161,7 +169,7 @@ function doPetAction(action) {
     document.documentElement.style.setProperty('--pet-y', y + '%');
 }
 
-// --- РИСОВАНИЕ НА ФОНЕ (z-index 0) ---
+// --- РИСОВАНИЕ ---
 function clearDraw() {
     ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
     lastDrawCommands = [];
@@ -220,6 +228,20 @@ function drawAIBackground(commands) {
     });
 }
 
+// --- ПРОИГРЫВАТЕЛЬ МУЛЬТФИЛЬМА ---
+function playAnimation(frames) {
+    stopAnimation();
+    if (!frames || !frames.length) return;
+    let i = 0;
+    function next() {
+        if (i >= frames.length) { animTimer = null; return; }
+        const frame = frames[i++];
+        drawAIBackground(frame.draw || []);
+        animTimer = setTimeout(next, frame.duration || 500);
+    }
+    next();
+}
+
 // --- ДЕЙСТВИЯ С СООБЩЕНИЯМИ / UI ---
 function doMessageAction(action) {
     if (!action || action === 'none') return;
@@ -265,7 +287,7 @@ function doUIAction(action) {
     const modal = document.getElementById('settings-modal');
     if (action === 'hide_sidebar') sidebar.classList.add('hidden');
     if (action === 'show_sidebar') sidebar.classList.remove('hidden');
-    if (action === 'clear_draw') clearDraw();
+    if (action === 'clear_draw') { stopAnimation(); clearDraw(); }
     if (action === 'clear_chat') chatContainer.innerHTML = '';
     if (action === 'toggle_settings') {
         modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
@@ -356,7 +378,11 @@ async function sendMessage(overrideText = null) {
             if (data.message_action) doMessageAction(data.message_action);
             if (data.ui_action) doUIAction(data.ui_action);
             appendMessageUI('ai', data.reply, true);
-            if (data.draw && data.draw.length > 0) drawAIBackground(data.draw);
+            if (data.animation && data.animation.length > 0) {
+                playAnimation(data.animation);
+            } else if (data.draw && data.draw.length > 0) {
+                drawAIBackground(data.draw);
+            }
         } else {
             appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
             setPetEmotion('sad');
