@@ -141,7 +141,7 @@
             z-index: 50;
             pointer-events: none;
             transform: translate(-50%, -50%);
-            transition: left 0.5s, top 0.5s, opacity 0.3s;
+            transition: left 0.5s, top 0.5s, opacity 0.3s, width 0.3s, height 0.3s;
         }
         .pet-body {
             width: 100%; height: 100%;
@@ -150,8 +150,11 @@
             display: flex; align-items: center; justify-content: center;
             box-shadow: 0 4px 10px rgba(0,0,0,0.5);
             position: relative;
-            overflow: hidden;
+            overflow: visible;
+            transition: background 0.3s, border-radius 0.3s;
         }
+        .pet-body.shape-square { border-radius: 10%; }
+        .pet-body.shape-blob { border-radius: 42% 58% 63% 37% / 43% 45% 55% 57%; }
         .pet-eye {
             width: 22%; height: 22%;
             background: #000;
@@ -162,12 +165,70 @@
         }
         .pet-eye.left { left: 22%; }
         .pet-eye.right { right: 22%; }
+        /* Эмоции */
         .pet-eye.happy { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 38%; }
         .pet-eye.sad { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
         .pet-eye.surprised { width: 26%; height: 26%; border-radius: 50%; top: 30%; }
         .pet-eye.thinking { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
         .pet-eye.angry { width: 24%; height: 10%; border-radius: 0 0 24px 24px; top: 45%; }
         .pet-eye.cool { width: 26%; height: 12%; border-radius: 26px 26px 0 0; top: 40%; }
+        /* Стили глаз по запросу */
+        .pet-eye.hearts { background: transparent; color: #ff0044; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+        .pet-eye.hearts::after { content: "❤"; }
+        .pet-eye.stars { background: transparent; color: #ffd700; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+        .pet-eye.stars::after { content: "★"; }
+        .pet-eye.cat { width: 24%; height: 12%; border-radius: 0 0 12px 12px; background: #000; top: 40%; }
+        .pet-eye.big { width: 30%; height: 30%; top: 30%; }
+        .pet-eye.small { width: 12%; height: 12%; top: 42%; }
+        .pet-eye.closed { width: 24%; height: 4%; border-radius: 4px; top: 45%; }
+        /* Доп. части */
+        .pet-ear {
+            position: absolute; width: 22%; height: 28%;
+            background: var(--pet-color);
+            top: -20%;
+            border-radius: 50% 50% 0 0;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .pet-ear.left { left: 8%; transform: rotate(-15deg); }
+        .pet-ear.right { right: 8%; transform: rotate(15deg); }
+        .pet-arm {
+            position: absolute; width: 14%; height: 28%;
+            background: var(--pet-color);
+            top: 50%;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .pet-arm.left { left: -12%; }
+        .pet-arm.right { right: -12%; }
+        .pet-leg {
+            position: absolute; width: 16%; height: 22%;
+            background: var(--pet-color);
+            bottom: -15%;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .pet-leg.left { left: 22%; }
+        .pet-leg.right { right: 22%; }
+        .pet-tail {
+            position: absolute; width: 20%; height: 10%;
+            background: var(--pet-color);
+            bottom: 10%; right: -18%;
+            border-radius: 10px;
+            transform: rotate(30deg);
+        }
+        .pet-crown {
+            position: absolute; width: 34%; height: 16%;
+            background: gold;
+            top: -18%; left: 33%;
+            clip-path: polygon(0% 100%, 0% 40%, 25% 70%, 50% 0%, 75% 70%, 100% 40%, 100% 100%);
+        }
+        .pet-glasses {
+            position: absolute; width: 60%; height: 16%;
+            top: 35%; left: 20%;
+            border: 3px solid #000; border-radius: 10px;
+            pointer-events: none;
+        }
+        /* Настройки */
         #settings-modal {
             display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
             background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000;
@@ -211,7 +272,7 @@
         <canvas id="ai-draw-canvas"></canvas>
         <div id="chat-container"></div>
         <div id="pet-container">
-            <div class="pet-body">
+            <div class="pet-body" id="pet-body">
                 <div class="pet-eye left"></div>
                 <div class="pet-eye right"></div>
             </div>
@@ -355,23 +416,61 @@
             chatContainer.innerHTML = '';
             ctx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
             setPetEmotion('neutral');
+            applyPetStyle(null);
             userInput.focus();
         };
 
         // --- БАРСИК ---
         const petContainer = document.getElementById('pet-container');
+        const petBody = document.getElementById('pet-body');
         const eyes = document.querySelectorAll('.pet-eye');
         const emotionMap = { 'happy':'happy','sad':'sad','surprised':'surprised','thinking':'thinking','neutral':'neutral','angry':'angry','cool':'cool' };
-        let currentEmotion = 'neutral';
-        let petAutoMove = true;
 
         function setPetEmotion(emotion) {
-            currentEmotion = emotion;
             const cls = emotionMap[emotion] || 'neutral';
             eyes.forEach(eye => {
                 eye.classList.remove('happy','sad','surprised','thinking','neutral','angry','cool');
                 eye.classList.add(cls);
             });
+        }
+
+        function applyPetStyle(style) {
+            if (!style) style = {};
+            if (style.color) document.documentElement.style.setProperty('--pet-color', style.color);
+            if (style.size) document.documentElement.style.setProperty('--pet-size', style.size + 'px');
+            if (style.shape) {
+                petBody.classList.remove('shape-square', 'shape-blob');
+                if (style.shape === 'square') petBody.classList.add('shape-square');
+                if (style.shape === 'blob') petBody.classList.add('shape-blob');
+            }
+            if (style.eyes) {
+                eyes.forEach(eye => {
+                    eye.classList.remove('hearts','stars','cat','big','small','closed');
+                    if (style.eyes !== 'dots') eye.classList.add(style.eyes);
+                });
+            }
+            // Доп. части
+            document.querySelectorAll('.pet-ear, .pet-arm, .pet-leg, .pet-tail, .pet-crown, .pet-glasses').forEach(el => el.remove());
+            if (Array.isArray(style.extra)) {
+                style.extra.forEach(part => {
+                    if (part === 'ears') {
+                        const l = document.createElement('div'); l.className = 'pet-ear left'; petBody.appendChild(l);
+                        const r = document.createElement('div'); r.className = 'pet-ear right'; petBody.appendChild(r);
+                    } else if (part === 'arms') {
+                        const l = document.createElement('div'); l.className = 'pet-arm left'; petBody.appendChild(l);
+                        const r = document.createElement('div'); r.className = 'pet-arm right'; petBody.appendChild(r);
+                    } else if (part === 'legs') {
+                        const l = document.createElement('div'); l.className = 'pet-leg left'; petBody.appendChild(l);
+                        const r = document.createElement('div'); r.className = 'pet-leg right'; petBody.appendChild(r);
+                    } else if (part === 'tail') {
+                        const t = document.createElement('div'); t.className = 'pet-tail'; petBody.appendChild(t);
+                    } else if (part === 'crown') {
+                        const c = document.createElement('div'); c.className = 'pet-crown'; petBody.appendChild(c);
+                    } else if (part === 'glasses') {
+                        const g = document.createElement('div'); g.className = 'pet-glasses'; petBody.appendChild(g);
+                    }
+                });
+            }
         }
 
         document.addEventListener('mousemove', (e) => {
@@ -412,7 +511,6 @@
         }
 
         let autoMoveTimer = setInterval(() => {
-            if (!petAutoMove) return;
             const style = getComputedStyle(document.documentElement);
             let x = parseFloat(style.getPropertyValue('--pet-x')) || 88;
             let y = parseFloat(style.getPropertyValue('--pet-y')) || 15;
@@ -523,6 +621,7 @@
                         setPetEmotion(data.emotion || 'neutral');
                     }
                     if (data.pet_action) doPetAction(data.pet_action);
+                    if (data.pet_style) applyPetStyle(data.pet_style);
                     appendMessageUI('ai', data.reply, true);
                     if (data.draw && data.draw.length > 0) drawAI(data.draw);
                 } else {
