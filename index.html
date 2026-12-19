@@ -132,17 +132,21 @@
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; z-index: 1;
         }
-        #pet-container {
-            position: absolute;
-            left: var(--pet-x);
-            top: var(--pet-y);
-            width: var(--pet-size);
-            height: var(--pet-size);
-            z-index: 50;
-            pointer-events: none;
-            transform: translate(-50%, -50%);
-            transition: left 0.5s, top 0.5s, opacity 0.3s, width 0.3s, height 0.3s;
-        }
+       /* Убираем дёрганость: плавные transition только для transform/opacity */
+#pet-container {
+    position: absolute;
+    left: var(--pet-x);
+    top: var(--pet-y);
+    width: var(--pet-size);
+    height: var(--pet-size);
+    z-index: 50;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: left 0.25s ease, top 0.25s ease, transform 0.25s ease, opacity 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+.pet-body {
+    transition: background 0.2s ease, border-radius 0.2s ease;
+}
         .pet-body {
             width: 100%; height: 100%;
             background-color: var(--pet-color);
