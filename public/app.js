@@ -7,6 +7,7 @@ const aiCanvas = document.getElementById('ai-draw-canvas');
 const ctx = aiCanvas.getContext('2d');
 const sidebar = document.getElementById('sidebar');
 const collapseBtn = document.getElementById('collapse-btn');
+const chatTitle = document.getElementById('chat-title');
 
 function resizeCanvas() {
     aiCanvas.width = window.innerWidth;
@@ -25,9 +26,12 @@ function stopAnimation() {
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
 
-function getChatIcon(chat) {
-    if (chat.icon) return chat.icon;
-    return '💬';
+// Иконка-шаблон (линейная двухцветная)
+function getChatIconSvg() {
+    return `<svg viewBox="0 0 24 24" class="duotone-icon">
+        <path class="icon-primary" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path class="icon-secondary" d="M8 9h8M8 13h5"/>
+    </svg>`;
 }
 
 function saveChats() {
@@ -38,7 +42,7 @@ function saveChats() {
                 role: m.role,
                 content: m.content
             })),
-            icon: chats[id].icon || null
+            title: chats[id].title || null
         };
     }
     try {
@@ -59,16 +63,16 @@ function renderChatList() {
         
         const iconSpan = document.createElement('span');
         iconSpan.className = 'chat-item-icon';
-        iconSpan.textContent = getChatIcon(chat);
+        iconSpan.innerHTML = getChatIconSvg();
         
         const textSpan = document.createElement('span');
         textSpan.className = 'chat-item-text';
         const firstUserMsg = chat.messages.find(m => m.role === 'user');
-        textSpan.textContent = firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат';
+        textSpan.textContent = chat.title || (firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат');
         
         const delBtn = document.createElement('button');
         delBtn.className = 'delete-chat-btn';
-        delBtn.innerHTML = '🗑';
+        delBtn.innerHTML = '✕';
         delBtn.onclick = (e) => {
             e.stopPropagation();
             if(confirm('Удалить этот чат?')) {
@@ -89,6 +93,16 @@ function renderChatList() {
     });
 }
 
+function updateChatTitle() {
+    if (!chatTitle) return;
+    const chat = chats[currentChatId];
+    if (chat && chat.title) {
+        chatTitle.textContent = chat.title;
+    } else {
+        chatTitle.textContent = '';
+    }
+}
+
 function loadChat(id) {
     currentChatId = id;
     chatContainer.innerHTML = '';
@@ -99,6 +113,7 @@ function loadChat(id) {
     if (chats[id]) {
         chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
     }
+    updateChatTitle();
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
     if (sidebar.classList.contains('expanded')) {
         sidebar.classList.remove('expanded');
@@ -115,6 +130,7 @@ newChatBtn.onclick = () => {
     clearDraw();
     setPetEmotion('neutral');
     applyPetStyle(null);
+    updateChatTitle();
     userInput.focus();
     if (sidebar.classList.contains('expanded')) {
         sidebar.classList.remove('expanded');
@@ -512,10 +528,11 @@ async function sendMessage(overrideText = null) {
         loadingDiv.remove();
         if (data.reply) {
             chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
-            if (!chats[currentChatId].icon && data.icon) {
-                chats[currentChatId].icon = data.icon;
+            if (!chats[currentChatId].title && data.title) {
+                chats[currentChatId].title = data.title;
             }
             saveChats();
+            updateChatTitle();
             if (data.emotion_sequence && data.emotion_sequence.length > 0) {
                 let i = 0;
                 function playSeq() {
@@ -569,7 +586,7 @@ if (imageUpload) {
     });
 }
 
-// --- РИСОВАЛКА (КНОПКА В ПОЛЕ ВВОДА) ---
+// --- РИСОВАЛКА ---
 const drawBtn = document.getElementById('draw-btn');
 const canvasContainer = document.getElementById('canvas-container');
 const drawingCanvas = document.getElementById('drawing-canvas');
@@ -666,7 +683,7 @@ bindSetting('set-text', '--text-color');
 bindSetting('set-btn', '--btn-bg');
 bindSetting('set-user-msg', '--user-msg-bg');
 bindSetting('set-ai-msg', '--ai-msg-bg');
-bindSetting('set-gear', '--gear-color');
+bindSetting('set-gear', '--icon-color');
 bindSetting('set-pet-color', '--pet-color');
 bindSetting('set-pet-size', '--pet-size', 'px');
 bindSetting('set-pet-x', '--pet-x');
