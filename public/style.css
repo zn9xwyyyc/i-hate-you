@@ -55,9 +55,10 @@ body {
 #sidebar-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     margin-bottom: 15px;
     height: 40px;
+    position: relative;
 }
 #sidebar h2 {
     font-size: 20px;
@@ -67,24 +68,34 @@ body {
     flex: 1;
 }
 #sidebar.expanded h2 { font-size: 28px; }
+
+/* Кнопка сворачивания: справа по центру по вертикали, без кружка */
 #collapse-btn {
+    position: absolute;
+    right: -45px;
+    top: 50%;
+    transform: translateY(-50%);
     background: transparent;
-    border: 1px solid #555;
+    border: none;
     color: var(--text-color);
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    cursor: pointer;
-    font-size: 20px;
+    font-size: 28px;
     line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: transform 0.3s ease, background 0.2s;
-    flex-shrink: 0;
+    cursor: pointer;
+    padding: 8px 12px;
+    transition: transform 0.3s ease, color 0.2s;
 }
-#collapse-btn:hover { background: rgba(255,255,255,0.1); }
-#sidebar.expanded #collapse-btn { transform: rotate(180deg); }
+#collapse-btn:hover { color: var(--btn-bg); }
+
+/* В развёрнутом состоянии кнопка на правом краю экрана и перевёрнута */
+#sidebar.expanded #collapse-btn {
+    right: 10px;
+    transform: translateY(-50%) rotate(180deg);
+}
+
+/* В свёрнутом состоянии кнопка скрыта (чтобы не мешала) */
+#sidebar.collapsed #collapse-btn {
+    display: none;
+}
 
 #new-chat-btn {
     padding: 10px;
@@ -141,7 +152,14 @@ body {
 .chat-item-container:hover .delete-chat-btn { display: block; }
 #sidebar.collapsed .delete-chat-btn { display: none; }
 
-.bottom-tools { display: flex; gap: 10px; padding: 10px; border-top: 1px solid #333; align-items: center; justify-content: center; }
+.bottom-tools {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-top: 1px solid #333;
+    align-items: center;
+    justify-content: flex-start;
+}
 .tool-btn { background: transparent; border: none; cursor: pointer; width: 30px; height: 30px; fill: var(--gear-color); transition: transform 0.2s; }
 .tool-btn:hover { transform: scale(1.1); }
 .tool-btn.active { fill: var(--btn-bg); }
