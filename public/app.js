@@ -5,6 +5,8 @@ const chatList = document.getElementById('chat-list');
 const newChatBtn = document.getElementById('new-chat-btn');
 const aiCanvas = document.getElementById('ai-draw-canvas');
 const ctx = aiCanvas.getContext('2d');
+const sidebar = document.getElementById('sidebar');
+const collapseBtn = document.getElementById('collapse-btn');
 
 function resizeCanvas() {
     aiCanvas.width = window.innerWidth;
@@ -23,6 +25,11 @@ function stopAnimation() {
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
 
+function getChatIcon(chat) {
+    if (chat.icon) return chat.icon;
+    return '💬';
+}
+
 function saveChats() {
     const chatsToSave = {};
     for (const id in chats) {
@@ -30,7 +37,8 @@ function saveChats() {
             messages: chats[id].messages.map(m => ({
                 role: m.role,
                 content: m.content
-            }))
+            })),
+            icon: chats[id].icon || null
         };
     }
     try {
@@ -48,11 +56,16 @@ function renderChatList() {
         if (chat.messages.length === 0) return;
         const container = document.createElement('div');
         container.className = 'chat-item-container' + (id === currentChatId ? ' active' : '');
+        
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'chat-item-icon';
+        iconSpan.textContent = getChatIcon(chat);
+        
         const textSpan = document.createElement('span');
         textSpan.className = 'chat-item-text';
         const firstUserMsg = chat.messages.find(m => m.role === 'user');
         textSpan.textContent = firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат';
-        textSpan.onclick = () => loadChat(id);
+        
         const delBtn = document.createElement('button');
         delBtn.className = 'delete-chat-btn';
         delBtn.innerHTML = '🗑';
@@ -67,6 +80,9 @@ function renderChatList() {
                 saveChats();
             }
         };
+        
+        container.onclick = () => loadChat(id);
+        container.appendChild(iconSpan);
         container.appendChild(textSpan);
         container.appendChild(delBtn);
         chatList.appendChild(container);
@@ -84,6 +100,10 @@ function loadChat(id) {
         chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
     }
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
+    if (sidebar.classList.contains('expanded')) {
+        sidebar.classList.remove('expanded');
+        sidebar.classList.add('collapsed');
+    }
 }
 
 newChatBtn.onclick = () => {
@@ -96,6 +116,23 @@ newChatBtn.onclick = () => {
     setPetEmotion('neutral');
     applyPetStyle(null);
     userInput.focus();
+    if (sidebar.classList.contains('expanded')) {
+        sidebar.classList.remove('expanded');
+        sidebar.classList.add('collapsed');
+    }
+};
+
+// --- САЙДБАР (свернуть/развернуть) ---
+collapseBtn.onclick = () => {
+    if (sidebar.classList.contains('expanded')) {
+        sidebar.classList.remove('expanded');
+        sidebar.classList.add('collapsed');
+    } else if (sidebar.classList.contains('collapsed')) {
+        sidebar.classList.remove('collapsed');
+        sidebar.classList.add('expanded');
+    } else {
+        sidebar.classList.add('expanded');
+    }
 };
 
 // --- БАРСИК ---
@@ -296,7 +333,6 @@ function doMessageAction(action) {
 }
 function doUIAction(action) {
     if (!action || action === 'none') return;
-    const sidebar = document.getElementById('sidebar');
     const modal = document.getElementById('settings-modal');
     if (action === 'hide_sidebar') sidebar.classList.add('hidden');
     if (action === 'show_sidebar') sidebar.classList.remove('hidden');
@@ -476,6 +512,9 @@ async function sendMessage(overrideText = null) {
         loadingDiv.remove();
         if (data.reply) {
             chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
+            if (!chats[currentChatId].icon && data.icon) {
+                chats[currentChatId].icon = data.icon;
+            }
             saveChats();
             if (data.emotion_sequence && data.emotion_sequence.length > 0) {
                 let i = 0;
@@ -517,7 +556,7 @@ async function sendMessage(overrideText = null) {
 sendBtn.onclick = () => sendMessage();
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКИ ---
+// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКУ ФОТО ---
 const imageUpload = document.getElementById('image-upload');
 if (imageUpload) {
     imageUpload.addEventListener('change', (e) => {
@@ -530,92 +569,51 @@ if (imageUpload) {
     });
 }
 
-const videoUpload = document.getElementById('video-upload');
-if (videoUpload) {
-    videoUpload.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const MAX_SIZE = 24 * 1024 * 1024;
-        if (file.size > MAX_SIZE) {
-            alert('Видео слишком большое. Максимум 24 МБ.');
-            e.target.value = '';
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => addPendingAttachment('video', reader.result);
-        reader.readAsDataURL(file);
-        e.target.value = '';
-    });
-}
+// --- РИСОВАЛКА (КНОПКА В ПОЛЕ ВВОДА) ---
+const drawBtn = document.getElementById('draw-btn');
+const canvasContainer = document.getElementById('canvas-container');
+const drawingCanvas = document.getElementById('drawing-canvas');
+const drawCtx = drawingCanvas.getContext('2d');
+let isDrawingCanvas = false;
 
-// --- ЗАПИСЬ ГОЛОСА (удержание) ---
-let mediaRecorder = null;
-let audioChunks = [];
-const recordBtn = document.getElementById('record-btn');
-
-if (recordBtn) {
-    let isHolding = false;
-
-    const startRecording = async () => {
-        if (isHolding) return;
-        isHolding = true;
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
-            audioChunks = [];
-            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
-            mediaRecorder.onstop = async () => {
-                if (mediaRecorder && mediaRecorder.stream) {
-                    mediaRecorder.stream.getTracks().forEach(track => track.stop());
-                }
-                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                const reader = new FileReader();
-                reader.onload = async () => {
-                    const base64 = reader.result;
-                    try {
-                        const res = await fetch('/api/transcribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ audioBase64: base64, language: 'ru' })
-                        });
-                        const data = await res.json();
-                        if (data.text) {
-                            userInput.value = data.text;
-                            userInput.focus();
-                        } else if (data.error) {
-                            alert('Ошибка распознавания: ' + data.error);
-                        }
-                    } catch (e) {
-                        alert('Ошибка отправки аудио');
-                    } finally {
-                        recordBtn.style.color = '';
-                        isHolding = false;
-                    }
-                };
-                reader.readAsDataURL(audioBlob);
-            };
-            mediaRecorder.start();
-            recordBtn.style.color = '#ff5555';
-        } catch (e) {
-            isHolding = false;
-            alert('Нет доступа к микрофону: ' + e.message);
-        }
+if (drawBtn) {
+    drawBtn.onclick = () => {
+        canvasContainer.classList.add('active');
+        drawCtx.fillStyle = '#ffffff';
+        drawCtx.fillRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+        drawCtx.strokeStyle = '#000000';
+        drawCtx.lineWidth = 3;
+        drawCtx.lineCap = 'round';
     };
-
-    const stopRecording = () => {
-        if (!isHolding) return;
-        if (mediaRecorder && mediaRecorder.state === 'recording') {
-            mediaRecorder.stop();
-        }
-        recordBtn.style.color = '';
-    };
-
-    recordBtn.addEventListener('mousedown', startRecording);
-    recordBtn.addEventListener('mouseup', stopRecording);
-    recordBtn.addEventListener('mouseleave', stopRecording);
-    recordBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startRecording(); });
-    recordBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopRecording(); });
 }
+document.getElementById('close-canvas').onclick = () => canvasContainer.classList.remove('active');
+document.getElementById('clear-canvas').onclick = () => {
+    drawCtx.fillStyle = '#ffffff';
+    drawCtx.fillRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+};
+drawingCanvas.addEventListener('mousedown', (e) => { isDrawingCanvas = true; drawCtx.beginPath(); drawCtx.moveTo(e.offsetX, e.offsetY); });
+drawingCanvas.addEventListener('mousemove', (e) => { if(isDrawingCanvas) { drawCtx.lineTo(e.offsetX, e.offsetY); drawCtx.stroke(); } });
+drawingCanvas.addEventListener('mouseup', () => isDrawingCanvas = false);
+drawingCanvas.addEventListener('mouseout', () => isDrawingCanvas = false);
+
+document.getElementById('ask-canvas').onclick = async () => {
+    const askBtn = document.getElementById('ask-canvas');
+    askBtn.textContent = '...';
+    askBtn.disabled = true;
+    try {
+        const { data: { text } } = await Tesseract.recognize(drawingCanvas, 'eng');
+        const cleanText = text.trim();
+        canvasContainer.classList.remove('active');
+        if (cleanText) sendMessage(cleanText);
+        else alert('Не удалось распознать текст. Попробуй писать понятнее.');
+    } catch (error) {
+        console.error(error);
+        alert('Ошибка при распознавании.');
+    } finally {
+        askBtn.textContent = 'Спросить ИИ';
+        askBtn.disabled = false;
+    }
+};
 
 // --- НАСТРОЙКИ ---
 const settingsBtn = document.getElementById('settings-btn');
