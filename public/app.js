@@ -64,7 +64,7 @@ function loadChat(id) {
     clearDraw();
     renderChatList();
     if (chats[id]) {
-        chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false));
+        chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
     }
     if (window.MathJax) MathJax.typesetPromise();
 }
@@ -292,25 +292,37 @@ function doUIAction(action) {
 
 // --- ЧАТ ---
 let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
-function appendMessageUI(role, text, animate = false, imageData = null) {
+function appendMessageUI(role, text, animate = false, attachments = null) {
     const div = document.createElement('div');
     div.className = 'message ' + role;
+
+    if (attachments && attachments.length > 0) {
+        attachments.forEach(att => {
+            if (att.type === 'image') {
+                const img = document.createElement('img');
+                img.src = att.dataUrl;
+                img.className = 'msg-image';
+                div.appendChild(img);
+            } else if (att.type === 'video') {
+                const vid = document.createElement('video');
+                vid.src = att.dataUrl;
+                vid.controls = true;
+                vid.className = 'msg-video';
+                div.appendChild(vid);
+            }
+        });
+    }
+
     const isFormula = text.includes('$') || text.includes('\\(');
-    if (imageData) {
-        const img = document.createElement('img');
-        img.src = imageData;
-        img.className = 'msg-image';
-        div.appendChild(img);
-        if (text && text !== '📷 [Изображение]') {
+    if (role === 'ai' && animate && !isFormula) {
+        if (attachments && attachments.length > 0) {
             const span = document.createElement('span');
             span.textContent = text;
             div.appendChild(span);
+            chatContainer.appendChild(div);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            return;
         }
-        chatContainer.appendChild(div);
-        chatContainer.scrollTop = chatContainer.scrollHeight;
-        return;
-    }
-    if (role === 'ai' && animate && !isFormula) {
         div.innerHTML = '';
         chatContainer.appendChild(div);
         if (currentAnim === 'type') {
@@ -333,15 +345,17 @@ function appendMessageUI(role, text, animate = false, imageData = null) {
             if (currentAnim === 'glitch') div.classList.add('anim-glitch');
         }
     } else {
-        div.innerHTML = text;
+        const span = document.createElement('span');
+        span.innerHTML = text;
+        div.appendChild(span);
         chatContainer.appendChild(div);
         if (isFormula && window.MathJax) MathJax.typesetPromise([div]);
         chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 }
 
-// --- ВЛОЖЕНИЯ (Ctrl+V) ---
-let pendingImage = null; // base64 одного изображения
+// --- ВЛОЖЕНИЯ ---
+let pendingAttachments = []; // [{type, dataUrl}]
 let previewWrap = null;
 
 function ensurePreviewWrap() {
@@ -353,24 +367,39 @@ function ensurePreviewWrap() {
     return previewWrap;
 }
 
-function setPendingImage(dataUrl) {
-    pendingImage = dataUrl;
+function addPendingAttachment(type, dataUrl) {
+    pendingAttachments.push({ type, dataUrl });
     const wrap = ensurePreviewWrap();
     wrap.innerHTML = '';
-    const thumb = document.createElement('div');
-    thumb.className = 'thumb';
-    const img = document.createElement('img');
-    img.src = dataUrl;
-    thumb.appendChild(img);
-    const rm = document.createElement('button');
-    rm.className = 'remove';
-    rm.textContent = '✕';
-    rm.onclick = () => {
-        pendingImage = null;
-        wrap.innerHTML = '';
-    };
-    thumb.appendChild(rm);
-    wrap.appendChild(thumb);
+    pendingAttachments.forEach((att, idx) => {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumb';
+        if (att.type === 'image') {
+            const img = document.createElement('img');
+            img.src = att.dataUrl;
+            thumb.appendChild(img);
+        } else {
+            const vid = document.createElement('video');
+            vid.src = att.dataUrl;
+            vid.muted = true;
+            thumb.appendChild(vid);
+        }
+        const rm = document.createElement('button');
+        rm.className = 'remove';
+        rm.textContent = '✕';
+        rm.onclick = () => {
+            pendingAttachments.splice(idx, 1);
+            if (pendingAttachments.length === 0) wrap.innerHTML = '';
+            else addPendingAttachment(null, null); // перерисовать
+        };
+        thumb.appendChild(rm);
+        wrap.appendChild(thumb);
+    });
+}
+
+function clearPendingAttachments() {
+    pendingAttachments = [];
+    if (previewWrap) previewWrap.innerHTML = '';
 }
 
 document.addEventListener('paste', (e) => {
@@ -379,7 +408,7 @@ document.addEventListener('paste', (e) => {
         if (item.type.indexOf('image') !== -1) {
             const file = item.getAsFile();
             const reader = new FileReader();
-            reader.onload = () => setPendingImage(reader.result);
+            reader.onload = () => addPendingAttachment('image', reader.result);
             reader.readAsDataURL(file);
             e.preventDefault();
             break;
@@ -390,54 +419,21 @@ document.addEventListener('paste', (e) => {
 // --- ОТПРАВКА ---
 async function sendMessage(overrideText = null) {
     const text = overrideText || userInput.value.trim();
-    if (!text && !pendingImage) return;
+    if (!text && pendingAttachments.length === 0) return;
 
     if (!chats[currentChatId]) chats[currentChatId] = { messages: [] };
 
-    // Если есть изображение — отправляем в vision
-    if (pendingImage) {
-        const imgForChat = pendingImage;
-        const question = text || 'Опиши, что на этом изображении.';
-        chats[currentChatId].messages.push({ role: 'user', content: question, image: imgForChat });
-        saveChats();
-        appendMessageUI('user', question, false, imgForChat);
-        setPendingImage(null);
-        if(previewWrap) previewWrap.innerHTML = '';
-        pendingImage = null;
-        userInput.value = '';
+    const attachmentsToSend = pendingAttachments.slice();
+    const messageForChat = text || (attachmentsToSend.length > 0 ? 'Опиши, что на вложении.' : '');
 
-        const loadingDiv = document.createElement('div');
-        loadingDiv.className = 'message ai';
-        loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
-        chatContainer.appendChild(loadingDiv);
-        chatContainer.scrollTop = chatContainer.scrollHeight;
-
-        try {
-            const response = await fetch('/api/vision', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ image: imgForChat, question })
-            });
-            const data = await response.json();
-            loadingDiv.remove();
-            const reply = data.reply || data.error || 'Ошибка Vision';
-            chats[currentChatId].messages.push({ role: 'ai', content: reply });
-            saveChats();
-            appendMessageUI('ai', reply, true);
-        } catch (err) {
-            loadingDiv.remove();
-            appendMessageUI('ai', 'Ошибка соединения с Vision API.');
-        }
-        return;
-    }
-
-    // Обычный текст
-    chats[currentChatId].messages.push({ role: 'user', content: text });
+    chats[currentChatId].messages.push({ role: 'user', content: messageForChat, attachments: attachmentsToSend });
     saveChats();
-    appendMessageUI('user', text);
-    if(!overrideText) userInput.value = '';
+    appendMessageUI('user', messageForChat, false, attachmentsToSend);
+    clearPendingAttachments();
+    if (!overrideText) userInput.value = '';
     userInput.disabled = true; sendBtn.disabled = true;
     setPetEmotion('thinking');
+
     const loadingDiv = document.createElement('div');
     loadingDiv.className = 'message ai';
     loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
@@ -449,7 +445,12 @@ async function sendMessage(overrideText = null) {
     try {
         const response = await fetch('/api/chat', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: text, length: aiLength, language: aiLang })
+            body: JSON.stringify({
+                message: messageForChat,
+                length: aiLength,
+                language: aiLang,
+                attachments: attachmentsToSend
+            })
         });
         const data = await response.json();
         loadingDiv.remove();
@@ -496,15 +497,27 @@ async function sendMessage(overrideText = null) {
 sendBtn.onclick = () => sendMessage();
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКУ 📷 ---
+// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКИ ---
 const imageUpload = document.getElementById('image-upload');
 if (imageUpload) {
     imageUpload.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => setPendingImage(reader.result);
+        reader.onload = () => addPendingAttachment('image', reader.result);
         reader.readAsDataURL(file);
+        e.target.value = '';
+    });
+}
+const videoUpload = document.getElementById('video-upload');
+if (videoUpload) {
+    videoUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => addPendingAttachment('video', reader.result);
+        reader.readAsDataURL(file);
+        e.target.value = '';
     });
 }
 
