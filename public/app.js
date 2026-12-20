@@ -15,7 +15,6 @@ resizeCanvas();
 
 let lastDrawCommands = [];
 let animTimer = null;
-
 function stopAnimation() {
     if (animTimer) clearTimeout(animTimer);
     animTimer = null;
@@ -183,7 +182,6 @@ function drawAIBackground(commands) {
     const w = aiCanvas.width, h = aiCanvas.height;
     const mapX = v => (v / 100) * w;
     const mapY = v => (v / 100) * h;
-
     commands.forEach(cmd => {
         if (!cmd || !cmd.type) return;
         ctx.save();
@@ -191,7 +189,6 @@ function drawAIBackground(commands) {
         ctx.strokeStyle = cmd.color || '#ffffff';
         ctx.fillStyle = cmd.fillColor || cmd.color || '#ffffff';
         ctx.globalAlpha = cmd.opacity != null ? cmd.opacity : 1;
-
         if (cmd.type === 'rect') {
             ctx.beginPath();
             ctx.rect(mapX(cmd.x), mapY(cmd.y), (cmd.w / 100) * w, (cmd.h / 100) * h);
@@ -228,7 +225,7 @@ function drawAIBackground(commands) {
     });
 }
 
-// --- ПРОИГРЫВАТЕЛЬ МУЛЬТФИЛЬМА ---
+// --- МУЛЬТФИЛЬМ ---
 function playAnimation(frames) {
     stopAnimation();
     if (!frames || !frames.length) return;
@@ -242,7 +239,7 @@ function playAnimation(frames) {
     next();
 }
 
-// --- ДЕЙСТВИЯ С СООБЩЕНИЯМИ / UI ---
+// --- ДЕЙСТВИЯ ---
 function doMessageAction(action) {
     if (!action || action === 'none') return;
     const msgs = chatContainer.querySelectorAll('.message');
@@ -280,7 +277,6 @@ function doMessageAction(action) {
         msgs.forEach(m => { m.style.transform = 'translateY(-30px)'; });
     }
 }
-
 function doUIAction(action) {
     if (!action || action === 'none') return;
     const sidebar = document.getElementById('sidebar');
@@ -296,10 +292,24 @@ function doUIAction(action) {
 
 // --- ЧАТ ---
 let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
-function appendMessageUI(role, text, animate = false) {
+function appendMessageUI(role, text, animate = false, imageData = null) {
     const div = document.createElement('div');
     div.className = 'message ' + role;
     const isFormula = text.includes('$') || text.includes('\\(');
+    if (imageData) {
+        const img = document.createElement('img');
+        img.src = imageData;
+        img.className = 'msg-image';
+        div.appendChild(img);
+        if (text && text !== '📷 [Изображение]') {
+            const span = document.createElement('span');
+            span.textContent = text;
+            div.appendChild(span);
+        }
+        chatContainer.appendChild(div);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+        return;
+    }
     if (role === 'ai' && animate && !isFormula) {
         div.innerHTML = '';
         chatContainer.appendChild(div);
@@ -330,10 +340,98 @@ function appendMessageUI(role, text, animate = false) {
     }
 }
 
+// --- ВЛОЖЕНИЯ (Ctrl+V) ---
+let pendingImage = null; // base64 одного изображения
+let previewWrap = null;
+
+function ensurePreviewWrap() {
+    if (!previewWrap) {
+        previewWrap = document.createElement('div');
+        previewWrap.className = 'attachment-preview';
+        document.getElementById('main-content').appendChild(previewWrap);
+    }
+    return previewWrap;
+}
+
+function setPendingImage(dataUrl) {
+    pendingImage = dataUrl;
+    const wrap = ensurePreviewWrap();
+    wrap.innerHTML = '';
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb';
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    thumb.appendChild(img);
+    const rm = document.createElement('button');
+    rm.className = 'remove';
+    rm.textContent = '✕';
+    rm.onclick = () => {
+        pendingImage = null;
+        wrap.innerHTML = '';
+    };
+    thumb.appendChild(rm);
+    wrap.appendChild(thumb);
+}
+
+document.addEventListener('paste', (e) => {
+    const items = (e.clipboardData || window.clipboardData).items;
+    for (const item of items) {
+        if (item.type.indexOf('image') !== -1) {
+            const file = item.getAsFile();
+            const reader = new FileReader();
+            reader.onload = () => setPendingImage(reader.result);
+            reader.readAsDataURL(file);
+            e.preventDefault();
+            break;
+        }
+    }
+});
+
+// --- ОТПРАВКА ---
 async function sendMessage(overrideText = null) {
     const text = overrideText || userInput.value.trim();
-    if (!text) return;
+    if (!text && !pendingImage) return;
+
     if (!chats[currentChatId]) chats[currentChatId] = { messages: [] };
+
+    // Если есть изображение — отправляем в vision
+    if (pendingImage) {
+        const imgForChat = pendingImage;
+        const question = text || 'Опиши, что на этом изображении.';
+        chats[currentChatId].messages.push({ role: 'user', content: question, image: imgForChat });
+        saveChats();
+        appendMessageUI('user', question, false, imgForChat);
+        setPendingImage(null);
+        if(previewWrap) previewWrap.innerHTML = '';
+        pendingImage = null;
+        userInput.value = '';
+
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'message ai';
+        loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+        chatContainer.appendChild(loadingDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        try {
+            const response = await fetch('/api/vision', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imgForChat, question })
+            });
+            const data = await response.json();
+            loadingDiv.remove();
+            const reply = data.reply || data.error || 'Ошибка Vision';
+            chats[currentChatId].messages.push({ role: 'ai', content: reply });
+            saveChats();
+            appendMessageUI('ai', reply, true);
+        } catch (err) {
+            loadingDiv.remove();
+            appendMessageUI('ai', 'Ошибка соединения с Vision API.');
+        }
+        return;
+    }
+
+    // Обычный текст
     chats[currentChatId].messages.push({ role: 'user', content: text });
     saveChats();
     appendMessageUI('user', text);
@@ -398,40 +496,14 @@ async function sendMessage(overrideText = null) {
 sendBtn.onclick = () => sendMessage();
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-// --- ЗАГРУЗКА ИЗОБРАЖЕНИЙ (GEMMA) ---
+// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКУ 📷 ---
 const imageUpload = document.getElementById('image-upload');
 if (imageUpload) {
-    imageUpload.addEventListener('change', async (e) => {
+    imageUpload.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = async () => {
-            const base64 = reader.result;
-            appendMessageUI('user', '📷 [Изображение]', false);
-            const loadingDiv = document.createElement('div');
-            loadingDiv.className = 'message ai';
-            loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
-            chatContainer.appendChild(loadingDiv);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-
-            try {
-                const response = await fetch('/api/vision', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: base64, question: 'Опиши, что на этом изображении.' })
-                });
-                const data = await response.json();
-                loadingDiv.remove();
-                const reply = data.reply || data.error || 'Ошибка Vision';
-                appendMessageUI('ai', reply, true);
-                if (!chats[currentChatId]) chats[currentChatId] = { messages: [] };
-                chats[currentChatId].messages.push({ role: 'ai', content: reply });
-                saveChats();
-            } catch (err) {
-                loadingDiv.remove();
-                appendMessageUI('ai', 'Ошибка соединения с Vision API.');
-            }
-        };
+        reader.onload = () => setPendingImage(reader.result);
         reader.readAsDataURL(file);
     });
 }
