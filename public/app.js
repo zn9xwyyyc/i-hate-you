@@ -22,6 +22,7 @@ function stopAnimation() {
 
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
+
 function saveChats() {
     const chatsToSave = {};
     for (const id in chats) {
@@ -29,7 +30,6 @@ function saveChats() {
             messages: chats[id].messages.map(m => ({
                 role: m.role,
                 content: m.content
-                // attachments не сохраняем
             }))
         };
     }
@@ -83,7 +83,7 @@ function loadChat(id) {
     if (chats[id]) {
         chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
     }
-    if (window.MathJax) MathJax.typesetPromise();
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
 }
 
 newChatBtn.onclick = () => {
@@ -366,7 +366,7 @@ function appendMessageUI(role, text, animate = false, attachments = null) {
         span.innerHTML = text;
         div.appendChild(span);
         chatContainer.appendChild(div);
-        if (isFormula && window.MathJax) MathJax.typesetPromise([div]);
+        if (isFormula && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([div]);
         chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 }
@@ -535,7 +535,7 @@ if (videoUpload) {
     videoUpload.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const MAX_SIZE = 24 * 1024 * 1024; // 24 MiB
+        const MAX_SIZE = 24 * 1024 * 1024;
         if (file.size > MAX_SIZE) {
             alert('Видео слишком большое. Максимум 24 МБ.');
             e.target.value = '';
@@ -545,6 +545,58 @@ if (videoUpload) {
         reader.onload = () => addPendingAttachment('video', reader.result);
         reader.readAsDataURL(file);
         e.target.value = '';
+    });
+}
+
+// --- ЗАПИСЬ ГОЛОСА ---
+let mediaRecorder = null;
+let audioChunks = [];
+const recordBtn = document.getElementById('record-btn');
+
+if (recordBtn) {
+    recordBtn.addEventListener('click', async () => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+            recordBtn.style.color = '';
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    const base64 = reader.result;
+                    recordBtn.style.color = '#ff5555';
+                    try {
+                        const res = await fetch('/api/transcribe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ audioBase64: base64, language: 'ru' })
+                        });
+                        const data = await res.json();
+                        if (data.text) {
+                            userInput.value = data.text;
+                            userInput.focus();
+                        } else if (data.error) {
+                            alert('Ошибка распознавания: ' + data.error);
+                        }
+                    } catch (e) {
+                        alert('Ошибка отправки аудио');
+                    } finally {
+                        recordBtn.style.color = '';
+                    }
+                };
+                reader.readAsDataURL(audioBlob);
+            };
+            mediaRecorder.start();
+            recordBtn.style.color = '#ff5555';
+        } catch (e) {
+            alert('Нет доступа к микрофону: ' + e.message);
+        }
     });
 }
 
