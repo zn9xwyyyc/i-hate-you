@@ -1,5 +1,6 @@
 import express from 'express';
 import fetch from 'node-fetch';
+import FormData from 'form-data';
 import { buildSystemPrompt } from '../utils/prompt.js';
 
 const router = express.Router();
@@ -37,14 +38,13 @@ router.post('/chat', async (req, res) => {
   const userMessage = req.body.message;
   const language = req.body.language || 'ru';
   const length = req.body.length || 3;
-  const attachments = req.body.attachments || []; // [{type:'image'|'video', dataUrl}]
+  const attachments = req.body.attachments || [];
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
 
   const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
   const systemPrompt = buildSystemPrompt(language, length);
 
-  // Собираем user content: текст + вложения
   let userContent = userMessage || 'Опиши, что на вложении.';
   if (attachments.length > 0) {
     const parts = [];
@@ -133,6 +133,44 @@ router.post('/chat', async (req, res) => {
   }
 
   res.status(502).json({ error: 'Munito временно недоступен. Попробуй чуть позже.', details: lastError });
+});
+
+// --- РАСПОЗНАВАНИЕ РЕЧИ ---
+router.post('/transcribe', async (req, res) => {
+  const { audioBase64, language } = req.body;
+  const apiKey = process.env.AI_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
+  if (!audioBase64) return res.status(400).json({ error: 'Нет аудио' });
+
+  try {
+    const base64Data = audioBase64.replace(/^data:audio\/\w+;base64,/, '');
+    const buffer = Buffer.from(base64Data, 'base64');
+
+    const form = new FormData();
+    form.append('file', buffer, { filename: 'audio.webm', contentType: 'audio/webm' });
+    form.append('model', 'google/gemma-4-12b');
+    if (language) form.append('language', language);
+
+    const response = await fetch('https://api.munito.ai/inference/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        ...form.getHeaders()
+      },
+      body: form
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      return res.status(response.status).json({ error: `Ошибка STT: ${response.status}`, details: err });
+    }
+
+    const data = await response.json();
+    res.json({ text: data.text });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Ошибка при распознавании речи' });
+  }
 });
 
 export default router;
