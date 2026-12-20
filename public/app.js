@@ -398,6 +398,44 @@ async function sendMessage(overrideText = null) {
 sendBtn.onclick = () => sendMessage();
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
+// --- ЗАГРУЗКА ИЗОБРАЖЕНИЙ (GEMMA) ---
+const imageUpload = document.getElementById('image-upload');
+if (imageUpload) {
+    imageUpload.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const base64 = reader.result;
+            appendMessageUI('user', '📷 [Изображение]', false);
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message ai';
+            loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+            chatContainer.appendChild(loadingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            try {
+                const response = await fetch('/api/vision', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: base64, question: 'Опиши, что на этом изображении.' })
+                });
+                const data = await response.json();
+                loadingDiv.remove();
+                const reply = data.reply || data.error || 'Ошибка Vision';
+                appendMessageUI('ai', reply, true);
+                if (!chats[currentChatId]) chats[currentChatId] = { messages: [] };
+                chats[currentChatId].messages.push({ role: 'ai', content: reply });
+                saveChats();
+            } catch (err) {
+                loadingDiv.remove();
+                appendMessageUI('ai', 'Ошибка соединения с Vision API.');
+            }
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
 // --- НАСТРОЙКИ ---
 const settingsBtn = document.getElementById('settings-btn');
 const settingsModal = document.getElementById('settings-modal');
