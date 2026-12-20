@@ -355,7 +355,7 @@ function appendMessageUI(role, text, animate = false, attachments = null) {
 }
 
 // --- ВЛОЖЕНИЯ ---
-let pendingAttachments = []; // [{type, dataUrl}]
+let pendingAttachments = [];
 let previewWrap = null;
 
 function ensurePreviewWrap() {
@@ -369,6 +369,10 @@ function ensurePreviewWrap() {
 
 function addPendingAttachment(type, dataUrl) {
     pendingAttachments.push({ type, dataUrl });
+    renderAttachmentsPreview();
+}
+
+function renderAttachmentsPreview() {
     const wrap = ensurePreviewWrap();
     wrap.innerHTML = '';
     pendingAttachments.forEach((att, idx) => {
@@ -389,8 +393,7 @@ function addPendingAttachment(type, dataUrl) {
         rm.textContent = '✕';
         rm.onclick = () => {
             pendingAttachments.splice(idx, 1);
-            if (pendingAttachments.length === 0) wrap.innerHTML = '';
-            else addPendingAttachment(null, null); // перерисовать
+            renderAttachmentsPreview();
         };
         thumb.appendChild(rm);
         wrap.appendChild(thumb);
@@ -509,6 +512,7 @@ if (imageUpload) {
         e.target.value = '';
     });
 }
+
 const videoUpload = document.getElementById('video-upload');
 if (videoUpload) {
     videoUpload.addEventListener('change', (e) => {
@@ -525,7 +529,7 @@ if (videoUpload) {
         reader.readAsDataURL(file);
         e.target.value = '';
     });
-}}
+}
 
 // --- НАСТРОЙКИ ---
 const settingsBtn = document.getElementById('settings-btn');
