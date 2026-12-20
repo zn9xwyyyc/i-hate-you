@@ -4,10 +4,9 @@ import { buildSystemPrompt } from '../utils/prompt.js';
 
 const router = express.Router();
 
-async function callMunito(apiUrl, apiKey, systemPrompt, userMessage) {
+async function callMunito(apiUrl, apiKey, payload) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60000);
-
+  const timeoutId = setTimeout(() => controller.abort(), 90000);
   try {
     const response = await fetch(apiUrl, {
       method: 'POST',
@@ -15,14 +14,7 @@ async function callMunito(apiUrl, apiKey, systemPrompt, userMessage) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
       },
-      body: JSON.stringify({
-        model: 'qwen/qwen3.8-27b',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage }
-        ],
-        reasoning_effort: 'low'
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal
     });
     clearTimeout(timeoutId);
@@ -33,20 +25,53 @@ async function callMunito(apiUrl, apiKey, systemPrompt, userMessage) {
   }
 }
 
+function extractContent(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map(c => (typeof c === 'string' ? c : c.text || '')).join('\n').trim();
+  }
+  return '';
+}
+
 router.post('/chat', async (req, res) => {
   const userMessage = req.body.message;
   const language = req.body.language || 'ru';
   const length = req.body.length || 3;
+  const attachments = req.body.attachments || []; // [{type:'image'|'video', dataUrl}]
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
 
   const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
   const systemPrompt = buildSystemPrompt(language, length);
 
+  // Собираем user content: текст + вложения
+  let userContent = userMessage || 'Опиши, что на вложении.';
+  if (attachments.length > 0) {
+    const parts = [];
+    if (userMessage) parts.push({ type: 'text', text: userMessage });
+    for (const att of attachments) {
+      if (att.type === 'image') {
+        parts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
+      } else if (att.type === 'video') {
+        parts.push({ type: 'video_url', video_url: { url: att.dataUrl } });
+      }
+    }
+    userContent = parts;
+  }
+
+  const payload = {
+    model: 'qwen/qwen3.8-27b',
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userContent }
+    ],
+    reasoning_effort: 'low'
+  };
+
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const response = await callMunito(apiUrl, apiKey, systemPrompt, userMessage);
+      const response = await callMunito(apiUrl, apiKey, payload);
 
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         lastError = `Ошибка API: ${response.status}`;
@@ -65,7 +90,7 @@ router.post('/chat', async (req, res) => {
         return res.status(500).json({ error: 'Неизвестный ответ от API' });
       }
 
-      let content = data.choices[0].message.content.trim();
+      let content = extractContent(data.choices[0].message.content);
       content = content.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```$/, '').trim();
 
       let parsed;
@@ -81,7 +106,8 @@ router.post('/chat', async (req, res) => {
           message_action: 'none',
           ui_action: 'none',
           draw: [],
-          animation: []
+          animation: [],
+          actions: []
         };
       }
 
@@ -94,6 +120,7 @@ router.post('/chat', async (req, res) => {
       if (!parsed.ui_action) parsed.ui_action = 'none';
       if (!parsed.draw) parsed.draw = [];
       if (!parsed.animation) parsed.animation = [];
+      if (!parsed.actions) parsed.actions = [];
 
       return res.json(parsed);
     } catch (error) {
