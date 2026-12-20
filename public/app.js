@@ -22,7 +22,24 @@ function stopAnimation() {
 
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
-function saveChats() { localStorage.setItem('my_ai_chats', JSON.stringify(chats)); renderChatList(); }
+function saveChats() {
+    const chatsToSave = {};
+    for (const id in chats) {
+        chatsToSave[id] = {
+            messages: chats[id].messages.map(m => ({
+                role: m.role,
+                content: m.content
+                // attachments не сохраняем
+            }))
+        };
+    }
+    try {
+        localStorage.setItem('my_ai_chats', JSON.stringify(chatsToSave));
+    } catch (e) {
+        console.warn('Не удалось сохранить историю (переполнение):', e);
+    }
+    renderChatList();
+}
 
 function renderChatList() {
     chatList.innerHTML = '';
