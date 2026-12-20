@@ -99,14 +99,14 @@ body {
     transform: translateY(-50%) rotate(180deg);
 }
 
-/* Кнопка "+" в кружке для свёрнутого состояния */
+/* Кнопка "+" в квадрате для свёрнутого состояния */
 #new-chat-btn .btn-plus { display: none; }
 #sidebar.collapsed #new-chat-btn {
     width: 40px;
     height: 40px;
     padding: 0;
     margin: 0 auto 15px auto;
-    border-radius: 50%;
+    border-radius: 4px; /* было 50% — теперь квадрат */
     display: flex;
     align-items: center;
     justify-content: center;
