@@ -554,23 +554,22 @@ let audioChunks = [];
 const recordBtn = document.getElementById('record-btn');
 
 if (recordBtn) {
-    recordBtn.addEventListener('click', async () => {
-        if (mediaRecorder && mediaRecorder.state === 'recording') {
-            mediaRecorder.stop();
-            recordBtn.style.color = '';
-            return;
-        }
+    const startRecording = async () => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder = new MediaRecorder(stream);
             audioChunks = [];
             mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
             mediaRecorder.onstop = async () => {
+                // Отключаем микрофон сразу после остановки
+                if (mediaRecorder.stream) {
+                    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                }
                 const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
                 const reader = new FileReader();
                 reader.onload = async () => {
                     const base64 = reader.result;
-                    recordBtn.style.color = '#ff5555';
                     try {
                         const res = await fetch('/api/transcribe', {
                             method: 'POST',
@@ -597,7 +596,20 @@ if (recordBtn) {
         } catch (e) {
             alert('Нет доступа к микрофону: ' + e.message);
         }
-    });
+    };
+
+    const stopRecording = () => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+            recordBtn.style.color = '';
+        }
+    };
+
+    recordBtn.addEventListener('mousedown', startRecording);
+    recordBtn.addEventListener('mouseup', stopRecording);
+    recordBtn.addEventListener('mouseleave', stopRecording);
+    recordBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startRecording(); });
+    recordBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopRecording(); });
 }
 
 // --- НАСТРОЙКИ ---
