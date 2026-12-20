@@ -9,7 +9,7 @@
     --font-family: 'Inter', sans-serif;
     --font-size: 16px;
     --border-radius: 8px;
-    --gear-color: #888888;
+    --icon-color: #888888;
     --pet-color: #ffaa00;
     --pet-size: 60px;
     --pet-x: 88%;
@@ -25,6 +25,36 @@ body {
     overflow: hidden;
     transition: all 0.3s ease;
     font-size: var(--font-size);
+}
+
+/* --- ИКОНКИ DUOTONE --- */
+.duotone-icon {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: var(--icon-color);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.duotone-icon .icon-primary {
+    stroke: var(--icon-color);
+    fill: none;
+}
+.duotone-icon .icon-secondary {
+    stroke: var(--icon-color);
+    fill: var(--icon-color);
+    fill-opacity: 0.35;
+}
+.duotone-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    color: var(--icon-color);
 }
 
 /* --- САЙДБАР --- */
@@ -63,13 +93,12 @@ body {
 #sidebar h2 {
     font-size: 20px;
     font-family: 'Orbitron', sans-serif;
-    color: var(--btn-bg);
+    color: var(--icon-color);
     text-align: center;
     flex: 1;
 }
 #sidebar.expanded h2 { font-size: 28px; }
 
-/* Кнопка сворачивания — вне сайдбара, всегда по центру правого края */
 #collapse-btn {
     position: fixed;
     top: 50%;
@@ -77,7 +106,7 @@ body {
     transform: translateY(-50%);
     background: transparent;
     border: none;
-    color: var(--text-color);
+    color: var(--icon-color);
     font-size: 28px;
     line-height: 1;
     cursor: pointer;
@@ -86,32 +115,27 @@ body {
     transition: left 0.3s ease, transform 0.3s ease, color 0.2s;
 }
 #collapse-btn:hover { color: var(--btn-bg); }
-
-/* Когда сайдбар свёрнут */
-#sidebar.collapsed ~ #collapse-btn {
-    left: 60px;
-}
-
-/* Когда развёрнут на весь экран — кнопка на правом краю экрана, стрелка перевёрнута */
+#sidebar.collapsed ~ #collapse-btn { left: 60px; }
 #sidebar.expanded ~ #collapse-btn {
     left: auto;
     right: 10px;
     transform: translateY(-50%) rotate(180deg);
 }
 
-/* Кнопка "+" в квадрате для свёрнутого состояния */
 #new-chat-btn .btn-plus { display: none; }
 #sidebar.collapsed #new-chat-btn {
     width: 40px;
     height: 40px;
     padding: 0;
     margin: 0 auto 15px auto;
-    border-radius: 4px; /* было 50% — теперь квадрат */
+    border-radius: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 22px;
     line-height: 1;
+    color: var(--icon-color);
+    border: 1px solid var(--icon-color);
 }
 #sidebar.collapsed #new-chat-btn .btn-text { display: none; }
 #sidebar.collapsed #new-chat-btn .btn-plus { display: block; }
@@ -119,8 +143,8 @@ body {
 #new-chat-btn {
     padding: 10px;
     background-color: transparent;
-    border: 1px solid var(--text-color);
-    color: var(--text-color);
+    border: 1px solid var(--icon-color);
+    color: var(--icon-color);
     border-radius: var(--border-radius);
     cursor: pointer;
     margin-bottom: 15px;
@@ -151,7 +175,19 @@ body {
 }
 .chat-item-container:hover { background-color: rgba(255,255,255,0.1); }
 .chat-item-container.active { background-color: rgba(255,255,255,0.2); }
-.chat-item-icon { font-size: 20px; margin-right: 8px; flex-shrink: 0; }
+.chat-item-icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chat-item-icon svg {
+    width: 20px;
+    height: 20px;
+}
 .chat-item-text {
     font-size: 14px;
     overflow: hidden;
@@ -161,7 +197,14 @@ body {
 #sidebar.collapsed .chat-item-text { display: none; }
 #sidebar.collapsed .chat-item-container { justify-content: center; padding: 10px 0; }
 #sidebar.collapsed .chat-item-icon { margin-right: 0; }
-.delete-chat-btn { background: transparent; border: none; color: #ff5555; cursor: pointer; font-size: 16px; display: none; }
+.delete-chat-btn {
+    background: transparent;
+    border: none;
+    color: var(--icon-color);
+    cursor: pointer;
+    font-size: 16px;
+    display: none;
+}
 .chat-item-container:hover .delete-chat-btn { display: block; }
 #sidebar.collapsed .delete-chat-btn { display: none; }
 
@@ -173,13 +216,45 @@ body {
     align-items: center;
     justify-content: flex-start;
 }
-.tool-btn { background: transparent; border: none; cursor: pointer; width: 30px; height: 30px; fill: var(--gear-color); transition: transform 0.2s; }
+.tool-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+}
+.tool-btn svg {
+    width: 24px;
+    height: 24px;
+}
 .tool-btn:hover { transform: scale(1.1); }
-.tool-btn.active { fill: var(--btn-bg); }
 
 /* --- ЦЕНТРАЛЬНАЯ ЧАСТЬ --- */
 #main-content { flex: 1; display: flex; flex-direction: column; background-color: var(--chat-bg); position: relative; overflow: hidden; }
-#top-bar { padding: 15px 20px; font-family: 'Orbitron', sans-serif; font-size: 24px; font-weight: bold; color: var(--btn-bg); border-bottom: 1px solid #333; text-align: center; letter-spacing: 2px; z-index: 3; position: relative; background: var(--chat-bg); }
+#top-bar {
+    padding: 15px 20px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--icon-color);
+    border-bottom: 1px solid #333;
+    text-align: center;
+    letter-spacing: 1px;
+    z-index: 3;
+    position: relative;
+    background: var(--chat-bg);
+}
+#chat-title {
+    display: inline-block;
+    max-width: 80%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 #chat-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; padding-bottom: 100px; position: relative; z-index: 2; transition: transform 0.4s ease; }
 .message { max-width: 80%; padding: 12px 16px; border-radius: var(--border-radius); line-height: 1.6; position: relative; overflow-wrap: break-word; transition: transform 0.4s ease, opacity 0.3s ease; }
 .message.user { background-color: var(--user-msg-bg); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
