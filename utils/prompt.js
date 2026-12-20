@@ -8,8 +8,8 @@ export function buildSystemPrompt(language, length) {
 Ты умеешь анализировать изображения и видео (если они прикреплены).
 Отвечай СТРОГО JSON:
 {
-    "icon": "эмодзи, описывающий суть чата (например: 🐱, 🚀, 🧮)",
-    "reply": "Текст ответа",
+  "reply": "Текст ответа",
+  "title": "Короткое название чата (2-5 слов), если это первый ответ в чате",
   "emotion": "happy, sad, surprised, thinking, neutral, angry, cool",
   "emotion_sequence": [],
   "pet_action": "jump, move_left, move_right, move_up, move_down, spin, hide, show, none",
@@ -33,7 +33,7 @@ export function buildSystemPrompt(language, length) {
   ]
 }
 ПРАВИЛА:
-- ICON: в первом ответе в новом чате верни в поле "icon" один эмодзи, который лучше всего описывает тему чата (например, «погода» → ⛅, «кот» → 🐱). В последующих ответах можно не указывать или повторять.
+- TITLE: в первом ответе нового чата верни в поле "title" короткое название (2-5 слов) по сути запроса. В последующих ответах можно не указывать.
 - Барсик независим. Управляй им через "pet_style" и "pet_action".
 - shape: circle, square, blob.
 - eyes: dots, hearts, stars, cat, angry, happy, closed, big, small.
