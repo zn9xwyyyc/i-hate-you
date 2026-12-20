@@ -514,12 +514,18 @@ if (videoUpload) {
     videoUpload.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
+        const MAX_SIZE = 24 * 1024 * 1024; // 24 MiB
+        if (file.size > MAX_SIZE) {
+            alert('Видео слишком большое. Максимум 24 МБ.');
+            e.target.value = '';
+            return;
+        }
         const reader = new FileReader();
         reader.onload = () => addPendingAttachment('video', reader.result);
         reader.readAsDataURL(file);
         e.target.value = '';
     });
-}
+}}
 
 // --- НАСТРОЙКИ ---
 const settingsBtn = document.getElementById('settings-btn');
