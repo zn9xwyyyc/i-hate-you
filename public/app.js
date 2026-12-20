@@ -548,22 +548,24 @@ if (videoUpload) {
     });
 }
 
-// --- ЗАПИСЬ ГОЛОСА ---
+// --- ЗАПИСЬ ГОЛОСА (удержание) ---
 let mediaRecorder = null;
 let audioChunks = [];
 const recordBtn = document.getElementById('record-btn');
 
 if (recordBtn) {
+    let isHolding = false;
+
     const startRecording = async () => {
-        if (mediaRecorder && mediaRecorder.state === 'recording') return;
+        if (isHolding) return;
+        isHolding = true;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             mediaRecorder = new MediaRecorder(stream);
             audioChunks = [];
             mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
             mediaRecorder.onstop = async () => {
-                // Отключаем микрофон сразу после остановки
-                if (mediaRecorder.stream) {
+                if (mediaRecorder && mediaRecorder.stream) {
                     mediaRecorder.stream.getTracks().forEach(track => track.stop());
                 }
                 const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -587,6 +589,7 @@ if (recordBtn) {
                         alert('Ошибка отправки аудио');
                     } finally {
                         recordBtn.style.color = '';
+                        isHolding = false;
                     }
                 };
                 reader.readAsDataURL(audioBlob);
@@ -594,15 +597,17 @@ if (recordBtn) {
             mediaRecorder.start();
             recordBtn.style.color = '#ff5555';
         } catch (e) {
+            isHolding = false;
             alert('Нет доступа к микрофону: ' + e.message);
         }
     };
 
     const stopRecording = () => {
+        if (!isHolding) return;
         if (mediaRecorder && mediaRecorder.state === 'recording') {
             mediaRecorder.stop();
-            recordBtn.style.color = '';
         }
+        recordBtn.style.color = '';
     };
 
     recordBtn.addEventListener('mousedown', startRecording);
