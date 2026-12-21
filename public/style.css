@@ -15,14 +15,10 @@
     --pet-x: 88%;
     --pet-y: 15%;
     --bgfx-color1: #007bff;
-    --bgfx-color2: #ff00aa;
     --bgfx-blur: 40px;
     --bgfx-size: 80px;
     --bgfx-speed: 1000ms;
     --bgfx-count: 5;
-    --bgfx-stripe-width: 40px;
-    --bgfx-stripe-speed: 6s;
-    --bgfx-stripe-angle: 20deg;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -271,7 +267,7 @@ body {
 .typing-dots span:nth-child(2) { animation-delay: -0.16s; }
 @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
 
-/* --- ФОН НА ВЕСЬ ЧАТ --- */
+/* --- ФОН НА ВЕСЬ ЧАТ (только круги) --- */
 #bg-fx {
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -280,12 +276,10 @@ body {
     overflow: hidden;
     background: transparent;
 }
-
-/* Круги */
 #bg-fx.circles .bg-circle {
     position: absolute;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--bgfx-color1) 0%, var(--bgfx-color2) 100%);
+    background: var(--bgfx-color1);
     filter: blur(var(--bgfx-blur));
     width: var(--bgfx-size);
     height: var(--bgfx-size);
@@ -296,20 +290,6 @@ body {
     0% { opacity: 0; transform: scale(0.4); }
     40% { opacity: 0.75; transform: scale(1); }
     100% { opacity: 0; transform: scale(1.2); }
-}
-
-/* Волнистые полосы (цвет / пустота) */
-#bg-fx.stripes .stripe-svg {
-    position: absolute;
-    top: 0; left: 0;
-    width: 200%;
-    height: 100%;
-    opacity: 0.25;
-    animation: waveMove var(--bgfx-stripe-speed) linear infinite;
-}
-@keyframes waveMove {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
 }
 
 #input-area {
@@ -384,8 +364,8 @@ body {
 .pet-glasses { position: absolute; width: 60%; height: 16%; top: 35%; left: 20%; border: 3px solid #000; border-radius: 10px; pointer-events: none; }
 
 /* --- НАСТРОЙКИ --- */
-#settings-modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000; }
-.modal-content { background: #252526; padding: 20px; border-radius: var(--border-radius); width: 400px; max-width: 92vw; max-height: 90vh; overflow-y: auto; border: 1px solid #444; }
+#settings-modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000; padding: 10px; }
+.modal-content { background: #252526; padding: 20px; border-radius: var(--border-radius); width: 400px; max-width: 96vw; max-height: 90vh; overflow-y: auto; border: 1px solid #444; }
 .modal-content h3 { margin-bottom: 15px; text-align: center; font-family: 'Orbitron', sans-serif; }
 .accordion { background-color: #333; color: white; cursor: pointer; padding: 10px; width: 100%; border: none; text-align: left; outline: none; font-size: 15px; transition: 0.4s; border-radius: 5px; margin-bottom: 5px; }
 .accordion:hover { background-color: #444; }
@@ -405,15 +385,15 @@ body {
 .message.user .msg-image { max-width: 180px; max-height: 180px; border-radius: 8px; display: block; margin-bottom: 6px; }
 
 /* --- РИСОВАЛКА --- */
-#canvas-container { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 100; flex-direction: column; align-items: center; justify-content: center; }
+#canvas-container { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 100; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
 #canvas-container.active { display: flex; }
-#drawing-canvas { background: #fff; border-radius: 10px; cursor: crosshair; box-shadow: 0 0 20px rgba(255,255,255,0.2); max-width: 92vw; }
+#drawing-canvas { background: #fff; border-radius: 10px; cursor: crosshair; box-shadow: 0 0 20px rgba(255,255,255,0.2); max-width: 92vw; height: auto; }
 .canvas-controls { margin-top: 20px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; }
 .canvas-btn { padding: 10px 20px; border-radius: 5px; border: none; cursor: pointer; font-size: 16px; font-weight: bold; }
 .canvas-btn.primary { background: var(--btn-bg); color: white; }
 .canvas-btn.secondary { background: #444; color: white; }
 
-/* --- АДАПТИВ --- */
+/* --- АДАПТИВ ПОД ТЕЛЕФОН --- */
 @media (max-width: 700px) {
     #sidebar { position: fixed; top: 0; left: 0; height: 100vh; height: 100dvh; }
     #sidebar:not(.collapsed):not(.expanded) { width: 100vw; }
@@ -427,4 +407,5 @@ body {
     #user-input { height: 44px; font-size: 15px; padding: 0 10px; }
     #send-btn { height: 44px; padding: 0 14px; font-size: 14px; }
     #settings-modal .modal-content { width: 96vw; }
+    .attachment-preview { bottom: 70px; }
 }
