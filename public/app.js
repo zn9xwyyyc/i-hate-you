@@ -8,6 +8,7 @@ const ctx = aiCanvas.getContext('2d');
 const sidebar = document.getElementById('sidebar');
 const collapseBtn = document.getElementById('collapse-btn');
 const chatTitle = document.getElementById('chat-title');
+const bgFx = document.getElementById('bg-fx');
 
 function resizeCanvas() {
     aiCanvas.width = window.innerWidth;
@@ -26,7 +27,6 @@ function stopAnimation() {
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
 
-// Иконка-шаблон (линейная двухцветная)
 function getChatIconSvg() {
     return `<svg viewBox="0 0 24 24" class="duotone-icon">
         <path class="icon-primary" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
@@ -60,16 +60,13 @@ function renderChatList() {
         if (chat.messages.length === 0) return;
         const container = document.createElement('div');
         container.className = 'chat-item-container' + (id === currentChatId ? ' active' : '');
-        
         const iconSpan = document.createElement('span');
         iconSpan.className = 'chat-item-icon';
         iconSpan.innerHTML = getChatIconSvg();
-        
         const textSpan = document.createElement('span');
         textSpan.className = 'chat-item-text';
         const firstUserMsg = chat.messages.find(m => m.role === 'user');
         textSpan.textContent = chat.title || (firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат');
-        
         const delBtn = document.createElement('button');
         delBtn.className = 'delete-chat-btn';
         delBtn.innerHTML = '✕';
@@ -84,7 +81,6 @@ function renderChatList() {
                 saveChats();
             }
         };
-        
         container.onclick = () => loadChat(id);
         container.appendChild(iconSpan);
         container.appendChild(textSpan);
@@ -96,11 +92,13 @@ function renderChatList() {
 function updateChatTitle() {
     if (!chatTitle) return;
     const chat = chats[currentChatId];
-    if (chat && chat.title) {
-        chatTitle.textContent = chat.title;
-    } else {
-        chatTitle.textContent = '';
-    }
+    chatTitle.textContent = (chat && chat.title) ? chat.title : '';
+}
+
+// Сброс стиля шара в стандартный «круг без ушей/лап» (он НЕ кот)
+function resetPetToDefault() {
+    applyPetStyle({ color: null, shape: 'circle', size: null, eyes: 'dots', extra: [] });
+    setPetEmotion('neutral');
 }
 
 function loadChat(id) {
@@ -114,6 +112,7 @@ function loadChat(id) {
         chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
     }
     updateChatTitle();
+    resetPetToDefault();
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
     if (sidebar.classList.contains('expanded')) {
         sidebar.classList.remove('expanded');
@@ -128,8 +127,7 @@ newChatBtn.onclick = () => {
     chatContainer.innerHTML = '';
     stopAnimation();
     clearDraw();
-    setPetEmotion('neutral');
-    applyPetStyle(null);
+    resetPetToDefault();
     updateChatTitle();
     userInput.focus();
     if (sidebar.classList.contains('expanded')) {
@@ -138,7 +136,7 @@ newChatBtn.onclick = () => {
     }
 };
 
-// --- САЙДБАР (свернуть/развернуть) ---
+// --- САЙДБАР ---
 collapseBtn.onclick = () => {
     if (sidebar.classList.contains('expanded')) {
         sidebar.classList.remove('expanded');
@@ -151,7 +149,7 @@ collapseBtn.onclick = () => {
     }
 };
 
-// --- БАРСИК ---
+// --- ШАР ---
 const petContainer = document.getElementById('pet-container');
 const petBody = document.getElementById('pet-body');
 const eyes = document.querySelectorAll('.pet-eye');
@@ -360,8 +358,7 @@ function doUIAction(action) {
 }
 
 // --- ЧАТ ---
-let currentAnim = localStorage.getItem('my_ai_anim') || 'type';
-function appendMessageUI(role, text, animate = false, attachments = null) {
+function appendMessageUI(role, text, attachments = null) {
     const div = document.createElement('div');
     div.className = 'message ' + role;
 
@@ -372,55 +369,17 @@ function appendMessageUI(role, text, animate = false, attachments = null) {
                 img.src = att.dataUrl;
                 img.className = 'msg-image';
                 div.appendChild(img);
-            } else if (att.type === 'video') {
-                const vid = document.createElement('video');
-                vid.src = att.dataUrl;
-                vid.controls = true;
-                vid.className = 'msg-video';
-                div.appendChild(vid);
             }
         });
     }
 
+    const span = document.createElement('span');
+    span.innerHTML = text;
+    div.appendChild(span);
+    chatContainer.appendChild(div);
     const isFormula = text.includes('$') || text.includes('\\(');
-    if (role === 'ai' && animate && !isFormula) {
-        if (attachments && attachments.length > 0) {
-            const span = document.createElement('span');
-            span.textContent = text;
-            div.appendChild(span);
-            chatContainer.appendChild(div);
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-            return;
-        }
-        div.innerHTML = '';
-        chatContainer.appendChild(div);
-        if (currentAnim === 'type') {
-            let i = 0;
-            function typeWriter() {
-                if (i < text.length) {
-                    div.textContent += text.charAt(i);
-                    i++;
-                    chatContainer.scrollTop = chatContainer.scrollHeight;
-                    setTimeout(typeWriter, 10);
-                }
-            }
-            typeWriter();
-        } else {
-            div.textContent = text;
-            if (currentAnim === 'fade') div.classList.add('anim-fade');
-            if (currentAnim === 'drop') div.classList.add('anim-drop');
-            if (currentAnim === 'fly-left') div.classList.add('anim-fly-left');
-            if (currentAnim === 'fly-right') div.classList.add('anim-fly-right');
-            if (currentAnim === 'glitch') div.classList.add('anim-glitch');
-        }
-    } else {
-        const span = document.createElement('span');
-        span.innerHTML = text;
-        div.appendChild(span);
-        chatContainer.appendChild(div);
-        if (isFormula && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([div]);
-        chatContainer.scrollTop = chatContainer.scrollHeight;
-    }
+    if (isFormula && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([div]);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
 }
 
 // --- ВЛОЖЕНИЯ ---
@@ -447,16 +406,9 @@ function renderAttachmentsPreview() {
     pendingAttachments.forEach((att, idx) => {
         const thumb = document.createElement('div');
         thumb.className = 'thumb';
-        if (att.type === 'image') {
-            const img = document.createElement('img');
-            img.src = att.dataUrl;
-            thumb.appendChild(img);
-        } else {
-            const vid = document.createElement('video');
-            vid.src = att.dataUrl;
-            vid.muted = true;
-            thumb.appendChild(vid);
-        }
+        const img = document.createElement('img');
+        img.src = att.dataUrl;
+        thumb.appendChild(img);
         const rm = document.createElement('button');
         rm.className = 'remove';
         rm.textContent = '✕';
@@ -488,7 +440,36 @@ document.addEventListener('paste', (e) => {
     }
 });
 
-// --- ОТПРАВКА ---
+// --- ПОТОКОВАЯ ОТПРАВКА ---
+function applyMeta(meta) {
+    if (meta.title && !chats[currentChatId].title) {
+        chats[currentChatId].title = meta.title;
+        saveChats();
+        updateChatTitle();
+    }
+    if (meta.emotion_sequence && meta.emotion_sequence.length > 0) {
+        let i = 0;
+        function playSeq() {
+            if (i < meta.emotion_sequence.length) {
+                setPetEmotion(meta.emotion_sequence[i]);
+                i++;
+                setTimeout(playSeq, 500);
+            } else {
+                setPetEmotion(meta.emotion || 'neutral');
+            }
+        }
+        playSeq();
+    } else if (meta.emotion) {
+        setPetEmotion(meta.emotion);
+    }
+    if (meta.pet_action) doPetAction(meta.pet_action);
+    if (meta.pet_style) applyPetStyle(meta.pet_style);
+    if (meta.message_action) doMessageAction(meta.message_action);
+    if (meta.ui_action) doUIAction(meta.ui_action);
+    if (meta.animation && meta.animation.length > 0) playAnimation(meta.animation);
+    else if (meta.draw && meta.draw.length > 0) drawAIBackground(meta.draw);
+}
+
 async function sendMessage(overrideText = null) {
     const text = overrideText || userInput.value.trim();
     if (!text && pendingAttachments.length === 0) return;
@@ -498,9 +479,9 @@ async function sendMessage(overrideText = null) {
     const attachmentsToSend = pendingAttachments.slice();
     const messageForChat = text || (attachmentsToSend.length > 0 ? 'Опиши, что на вложении.' : '');
 
-    chats[currentChatId].messages.push({ role: 'user', content: messageForChat, attachments: attachmentsToSend });
+    chats[currentChatId].messages.push({ role: 'user', content: messageForChat });
     saveChats();
-    appendMessageUI('user', messageForChat, false, attachmentsToSend);
+    appendMessageUI('user', messageForChat, attachmentsToSend);
     clearPendingAttachments();
     if (!overrideText) userInput.value = '';
     userInput.disabled = true; sendBtn.disabled = true;
@@ -514,9 +495,15 @@ async function sendMessage(overrideText = null) {
 
     const aiLength = localStorage.getItem('exi_ai_length') || '3';
     const aiLang = localStorage.getItem('exi_ai_lang') || 'ru';
+
+    let streamedText = '';
+    let messageSpan = null;
+    let aiDiv = null;
+
     try {
         const response = await fetch('/api/chat', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 message: messageForChat,
                 length: aiLength,
@@ -524,43 +511,94 @@ async function sendMessage(overrideText = null) {
                 attachments: attachmentsToSend
             })
         });
-        const data = await response.json();
-        loadingDiv.remove();
-        if (data.reply) {
-            chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
-            if (!chats[currentChatId].title && data.title) {
-                chats[currentChatId].title = data.title;
-            }
-            saveChats();
-            updateChatTitle();
-            if (data.emotion_sequence && data.emotion_sequence.length > 0) {
-                let i = 0;
-                function playSeq() {
-                    if (i < data.emotion_sequence.length) {
-                        setPetEmotion(data.emotion_sequence[i]);
-                        i++;
-                        setTimeout(playSeq, 500);
-                    } else {
-                        setPetEmotion(data.emotion || 'neutral');
+
+        if (!response.body) throw new Error('Нет потока');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fallback = false;
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const parts = buffer.split('\n\n');
+            buffer = parts.pop();
+            for (const part of parts) {
+                const lines = part.split('\n');
+                for (const line of lines) {
+                    if (!line.startsWith('data:')) continue;
+                    const dataStr = line.slice(5).trim();
+                    if (!dataStr) continue;
+                    let obj;
+                    try { obj = JSON.parse(dataStr); } catch { continue; }
+
+                    if (obj.fallback) { fallback = true; continue; }
+
+                    if (obj.delta) {
+                        if (!aiDiv) {
+                            loadingDiv.remove();
+                            aiDiv = document.createElement('div');
+                            aiDiv.className = 'message ai';
+                            messageSpan = document.createElement('span');
+                            aiDiv.appendChild(messageSpan);
+                            chatContainer.appendChild(aiDiv);
+                        }
+                        streamedText += obj.delta;
+                        messageSpan.textContent = streamedText;
+                        chatContainer.scrollTop = chatContainer.scrollHeight;
+                    }
+
+                    if (obj.error) {
+                        loadingDiv.remove();
+                        appendMessageUI('ai', 'Ошибка: ' + obj.error);
+                        setPetEmotion('sad');
+                    }
+
+                    if (obj.done && obj.meta) {
+                        loadingDiv.remove();
+                        const meta = obj.meta;
+                        const finalReply = meta.reply || streamedText;
+                        if (!aiDiv) {
+                            aiDiv = document.createElement('div');
+                            aiDiv.className = 'message ai';
+                            messageSpan = document.createElement('span');
+                            aiDiv.appendChild(messageSpan);
+                            chatContainer.appendChild(aiDiv);
+                        }
+                        messageSpan.textContent = finalReply;
+                        chats[currentChatId].messages.push({ role: 'ai', content: finalReply });
+                        saveChats();
+                        applyMeta(meta);
+                        chatContainer.scrollTop = chatContainer.scrollHeight;
                     }
                 }
-                playSeq();
+            }
+        }
+
+        if (fallback || (!streamedText && !aiDiv)) {
+            // Повторяем без потока
+            const plainRes = await fetch('/api/chat/plain', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: messageForChat,
+                    length: aiLength,
+                    language: aiLang,
+                    attachments: attachmentsToSend
+                })
+            });
+            const data = await plainRes.json();
+            loadingDiv.remove();
+            if (data.reply) {
+                appendMessageUI('ai', data.reply);
+                chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
+                saveChats();
+                applyMeta(data);
             } else {
-                setPetEmotion(data.emotion || 'neutral');
+                appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
+                setPetEmotion('sad');
             }
-            if (data.pet_action) doPetAction(data.pet_action);
-            if (data.pet_style) applyPetStyle(data.pet_style);
-            if (data.message_action) doMessageAction(data.message_action);
-            if (data.ui_action) doUIAction(data.ui_action);
-            appendMessageUI('ai', data.reply, true);
-            if (data.animation && data.animation.length > 0) {
-                playAnimation(data.animation);
-            } else if (data.draw && data.draw.length > 0) {
-                drawAIBackground(data.draw);
-            }
-        } else {
-            appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
-            setPetEmotion('sad');
         }
     } catch (err) {
         loadingDiv.remove();
@@ -573,7 +611,7 @@ async function sendMessage(overrideText = null) {
 sendBtn.onclick = () => sendMessage();
 userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-// --- ЗАГРУЗКА ЧЕРЕЗ КНОПКУ ФОТО ---
+// --- ЗАГРУЗКА ФОТО ---
 const imageUpload = document.getElementById('image-upload');
 if (imageUpload) {
     imageUpload.addEventListener('change', (e) => {
@@ -656,6 +694,7 @@ lengthSlider.addEventListener('input', (e) => {
     if(v == 5) text = "Очень большой";
     lengthVal.textContent = `${v} - ${text}`;
 });
+
 function bindSetting(inputId, cssVar, suffix = '') {
     const input = document.getElementById(inputId);
     if (!input) return;
@@ -663,10 +702,8 @@ function bindSetting(inputId, cssVar, suffix = '') {
         let val = e.target.value;
         if (inputId === 'set-ai-length') localStorage.setItem('exi_ai_length', val);
         else if (inputId === 'set-ai-lang') localStorage.setItem('exi_ai_lang', val);
-        else if (inputId === 'set-anim') { currentAnim = val; localStorage.setItem('my_ai_anim', val); }
         else {
-            if (suffix === 'px') val += 'px';
-            if (inputId === 'set-pet-x' || inputId === 'set-pet-y') val += '%';
+            if (suffix) val += suffix;
             document.documentElement.style.setProperty(cssVar, val);
             let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
             current[cssVar] = val;
@@ -676,7 +713,6 @@ function bindSetting(inputId, cssVar, suffix = '') {
 }
 bindSetting('set-font', '--font-family');
 bindSetting('set-font-size', '--font-size', 'px');
-bindSetting('set-anim', '');
 bindSetting('set-bg', '--bg-color');
 bindSetting('set-sidebar', '--sidebar-bg');
 bindSetting('set-text', '--text-color');
@@ -686,22 +722,68 @@ bindSetting('set-ai-msg', '--ai-msg-bg');
 bindSetting('set-gear', '--icon-color');
 bindSetting('set-pet-color', '--pet-color');
 bindSetting('set-pet-size', '--pet-size', 'px');
-bindSetting('set-pet-x', '--pet-x');
-bindSetting('set-pet-y', '--pet-y');
+bindSetting('set-pet-x', '--pet-x', '%');
+bindSetting('set-pet-y', '--pet-y', '%');
 bindSetting('set-ai-length', '');
 bindSetting('set-ai-lang', '');
+bindSetting('set-bgfx-color1', '--bgfx-color1');
+bindSetting('set-bgfx-color2', '--bgfx-color2');
+bindSetting('set-bgfx-blur', '--bgfx-blur', 'px');
+bindSetting('set-bgfx-size', '--bgfx-size', 'px');
+bindSetting('set-bgfx-speed', '--bgfx-speed', 'ms');
+bindSetting('set-bgfx-count', '--bgfx-count');
+bindSetting('set-bgfx-stripe-width', '--bgfx-stripe-width', 'px');
+bindSetting('set-bgfx-stripe-speed', '--bgfx-stripe-speed', 's');
+bindSetting('set-bgfx-stripe-angle', '--bgfx-stripe-angle', 'deg');
 
+// Фон поля ввода
+const bgfxType = document.getElementById('set-bgfx-type');
+function applyBgFx() {
+    bgFx.className = '';
+    bgFx.innerHTML = '';
+    const type = bgfxType ? bgfxType.value : 'none';
+    if (type === 'none') return;
+    bgFx.classList.add(type);
+    if (type === 'circles') {
+        const count = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bgfx-count')) || 5;
+        const speed = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bgfx-speed')) || 1000;
+        let active = 0;
+        function spawn() {
+            if (active >= count) return;
+            const c = document.createElement('div');
+            c.className = 'bg-circle';
+            const w = bgFx.clientWidth;
+            c.style.left = Math.random() * (w - 80) + 'px';
+            c.style.top = Math.random() * 80 + 'px';
+            bgFx.appendChild(c);
+            active++;
+            setTimeout(() => { c.remove(); active--; }, speed + 800);
+        }
+        for (let i = 0; i < count; i++) setTimeout(spawn, i * 200);
+        setInterval(spawn, Math.max(400, speed / 2));
+    }
+}
+if (bgfxType) {
+    bgfxType.addEventListener('change', () => {
+        localStorage.setItem('exi_bgfx_type', bgfxType.value);
+        applyBgFx();
+    });
+}
+
+// Инициализация сохранённых настроек
 const savedSettings = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
 for (const [key, value] of Object.entries(savedSettings)) {
     document.documentElement.style.setProperty(key, value);
 }
-const animSelect = document.getElementById('set-anim');
-if(animSelect) animSelect.value = currentAnim;
 const savedLength = localStorage.getItem('exi_ai_length') || '3';
 document.getElementById('set-ai-length').value = savedLength;
 lengthSlider.dispatchEvent(new Event('input'));
 const savedLang = localStorage.getItem('exi_ai_lang') || 'ru';
 document.getElementById('set-ai-lang').value = savedLang;
+if (bgfxType) {
+    bgfxType.value = localStorage.getItem('exi_bgfx_type') || 'none';
+    applyBgFx();
+}
 
 renderChatList();
 if (Object.keys(chats).length === 0) newChatBtn.click();
