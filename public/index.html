@@ -49,7 +49,7 @@
             <button id="draw-btn" title="Рисовать" class="duotone-btn">
                 <svg viewBox="0 0 24 24" class="duotone-icon">
                     <path class="icon-primary" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"/>
-                    <path class="icon-secondary" d="M20.71 7.04c0.39-0.39 0.39-1.02 0-1.41l-2.34-2.34c-0.39-0.39-1.02-0.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    <path class="icon-secondary" d="M20.71 7.04c0.39-.39 0.39-1.02 0-1.41l-2.34-2.34c-0.39-0.39-1.02-0.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
                 </svg>
             </button>
             <label for="image-upload" class="duotone-btn" title="Загрузить изображение">
@@ -77,9 +77,9 @@
                 <button class="accordion">Параметры ИИ</button>
                 <div class="panel show">
                     <div class="setting-group">
-                        <label>Объем ответа (1-5)</label>
-                        <input type="range" id="set-ai-length" min="1" max="5" step="1" value="3">
-                        <span id="length-val" style="width:100%; text-align:right; color:#888;">3 - Средний</span>
+                        <label>Объем ответа (1-10)</label>
+                        <input type="range" id="set-ai-length" min="1" max="10" step="1" value="5">
+                        <span id="length-val" style="width:100%; text-align:right; color:#888;">5 - Средний</span>
                     </div>
                     <div class="setting-group">
                         <label>Язык ответа</label>
@@ -91,9 +91,9 @@
                 </div>
                 <button class="accordion">Шар</button>
                 <div class="panel">
-                    <div class="setting-group"><label>Позиция X</label><input type="range" id="set-pet-x" min="0" max="100" step="1" value="88"></div>
-                    <div class="setting-group"><label>Позиция Y</label><input type="range" id="set-pet-y" min="0" max="100" step="1" value="15"></div>
-                    <div class="setting-group"><label>Размер</label><input type="range" id="set-pet-size" min="40" max="150" step="10" value="60"></div>
+                    <div class="setting-group"><label>Позиция X (1-10)</label><input type="range" id="set-pet-x" min="1" max="10" step="1" value="9"></div>
+                    <div class="setting-group"><label>Позиция Y (1-10)</label><input type="range" id="set-pet-y" min="1" max="10" step="1" value="2"></div>
+                    <div class="setting-group"><label>Размер (1-10)</label><input type="range" id="set-pet-size" min="1" max="10" step="1" value="6"></div>
                     <div class="setting-group"><label>Цвет шара</label><input type="color" id="set-pet-color" value="#ffaa00"></div>
                 </div>
                 <button class="accordion">Фон чата</button>
@@ -103,45 +103,12 @@
                         <select id="set-bgfx-type">
                             <option value="none">Нет</option>
                             <option value="circles">Размытые круги</option>
-                            <option value="stripes">Волнистые полосы</option>
                         </select>
                     </div>
-                    <div class="setting-group">
-                        <label>Цвет 1 (основной)</label>
-                        <input type="color" id="set-bgfx-color1" value="#007bff">
-                    </div>
-                    <div class="setting-group">
-                        <label>Цвет 2 (для кругов)</label>
-                        <input type="color" id="set-bgfx-color2" value="#ff00aa">
-                    </div>
-                    <div class="setting-group">
-                        <label>Размытие (круги)</label>
-                        <input type="range" id="set-bgfx-blur" min="0" max="80" step="2" value="40">
-                    </div>
-                    <div class="setting-group">
-                        <label>Размер (круги)</label>
-                        <input type="range" id="set-bgfx-size" min="20" max="200" step="5" value="80">
-                    </div>
-                    <div class="setting-group">
-                        <label>Скорость появления (круги, мс)</label>
-                        <input type="range" id="set-bgfx-speed" min="200" max="3000" step="100" value="1000">
-                    </div>
-                    <div class="setting-group">
-                        <label>Количество кругов</label>
-                        <input type="range" id="set-bgfx-count" min="1" max="15" step="1" value="5">
-                    </div>
-                    <div class="setting-group">
-                        <label>Ширина полосы (волны)</label>
-                        <input type="range" id="set-bgfx-stripe-width" min="10" max="200" step="5" value="40">
-                    </div>
-                    <div class="setting-group">
-                        <label>Скорость полос (сек на цикл)</label>
-                        <input type="range" id="set-bgfx-stripe-speed" min="1" max="20" step="1" value="6">
-                    </div>
-                    <div class="setting-group">
-                        <label>Наклон/амплитуда (град)</label>
-                        <input type="range" id="set-bgfx-stripe-angle" min="-60" max="60" step="5" value="20">
-                    </div>
+                    <div class="setting-group"><label>Цвет круга</label><input type="color" id="set-bgfx-color1" value="#007bff"></div>
+                    <div class="setting-group"><label>Количество кругов (1-10)</label><input type="range" id="set-bgfx-count" min="1" max="10" step="1" value="5"></div>
+                    <div class="setting-group"><label>Скорость появления/исчезновения (1-10)</label><input type="range" id="set-bgfx-speed" min="1" max="10" step="1" value="5"></div>
+                    <div class="setting-group"><label>Размер кругов (1-10)</label><input type="range" id="set-bgfx-size" min="1" max="10" step="1" value="5"></div>
                 </div>
                 <button class="accordion">Цвета</button>
                 <div class="panel">
@@ -170,7 +137,7 @@
                             <option value="'Rubik Mono One', sans-serif">Rubik</option>
                         </select>
                     </div>
-                    <div class="setting-group"><label>Размер текста</label><input type="range" id="set-font-size" min="12" max="32" step="2" value="16"></div>
+                    <div class="setting-group"><label>Размер текста (1-10)</label><input type="range" id="set-font-size" min="1" max="10" step="1" value="5"></div>
                 </div>
                 <button class="close-btn" id="close-settings">Сохранить и закрыть</button>
             </div>
