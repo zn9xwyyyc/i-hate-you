@@ -490,7 +490,7 @@ async function sendMessage(overrideText = null) {
     chatContainer.appendChild(loadingDiv);
     chatContainer.scrollTop = chatContainer.scrollHeight;
 
-    const aiLength = localStorage.getItem('exi_ai_length') || '3';
+    const aiLength = localStorage.getItem('exi_ai_length') || '5';
     const aiLang = localStorage.getItem('exi_ai_lang') || 'ru';
 
     let streamedText = '';
@@ -679,37 +679,75 @@ for (let i = 0; i < accordions.length; i++) {
 }
 settingsBtn.onclick = () => settingsModal.style.display = 'flex';
 closeSettings.onclick = () => settingsModal.style.display = 'none';
+
 const lengthSlider = document.getElementById('set-ai-length');
 const lengthVal = document.getElementById('length-val');
-lengthSlider.addEventListener('input', (e) => {
-    const v = e.target.value;
+function updateLengthLabel(v) {
     let text = "Средний";
-    if(v == 1) text = "Очень мелкий";
-    if(v == 2) text = "Мелкий";
-    if(v == 4) text = "Большой";
-    if(v == 5) text = "Очень большой";
+    if (v == 1) text = "Очень мелкий";
+    else if (v == 2) text = "Мелкий";
+    else if (v == 3) text = "Меньше среднего";
+    else if (v == 5) text = "Средний";
+    else if (v == 6) text = "Больше среднего";
+    else if (v == 7) text = "Большой";
+    else if (v == 8) text = "Очень большой";
+    else if (v == 9) text = "Огромный";
+    else if (v == 10) text = "Максимальный";
     lengthVal.textContent = `${v} - ${text}`;
-});
+}
+lengthSlider.addEventListener('input', (e) => updateLengthLabel(e.target.value));
+
+// Шар: ползунки 1..10 → проценты/пиксели
+function petSizeFromSlider(v) { return 30 + v * 10; }      // 1..10 → 40..130 px
+function petPosFromSlider(v) { return v * 10; }          // 1..10 → 10..100 %
+function fontFromSlider(v) { return 10 + v * 2; }        // 1..10 → 12..30 px
+function bgfxSizeFromSlider(v) { return 20 + v * 20; }   // 1..10 → 40..220 px
+function bgfxSpeedFromSlider(v) { return 3000 - v * 250; } // 1..10 → 2750..500 ms (1 медленно, 10 быстро)
+function bgfxBlurFromSize(v) { return 10 + v * 5; }      // 1..10 → 15..60 px
 
 function bindSetting(inputId, cssVar, suffix = '') {
     const input = document.getElementById(inputId);
     if (!input) return;
     input.addEventListener('input', (e) => {
         let val = e.target.value;
-        if (inputId === 'set-ai-length') localStorage.setItem('exi_ai_length', val);
-        else if (inputId === 'set-ai-lang') localStorage.setItem('exi_ai_lang', val);
-        else {
-            if (suffix) val += suffix;
-            document.documentElement.style.setProperty(cssVar, val);
-            let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
-            current[cssVar] = val;
-            localStorage.setItem('my_ai_settings', JSON.stringify(current));
-            if (cssVar.startsWith('--bgfx')) applyBgFx();
+        if (inputId === 'set-ai-length') {
+            localStorage.setItem('exi_ai_length', val);
+            return;
         }
+        if (inputId === 'set-ai-lang') {
+            localStorage.setItem('exi_ai_lang', val);
+            return;
+        }
+        if (inputId === 'set-pet-x') val = petPosFromSlider(val) + '%';
+        else if (inputId === 'set-pet-y') val = petPosFromSlider(val) + '%';
+        else if (inputId === 'set-pet-size') val = petSizeFromSlider(val) + 'px';
+        else if (inputId === 'set-font-size') val = fontFromSlider(val) + 'px';
+        else if (inputId === 'set-bgfx-count') val = val;
+        else if (inputId === 'set-bgfx-size') {
+            const n = parseInt(val);
+            document.documentElement.style.setProperty('--bgfx-size', bgfxSizeFromSlider(n) + 'px');
+            document.documentElement.style.setProperty('--bgfx-blur', bgfxBlurFromSize(n) + 'px');
+            let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
+            current['--bgfx-size'] = bgfxSizeFromSlider(n) + 'px';
+            current['--bgfx-blur'] = bgfxBlurFromSize(n) + 'px';
+            localStorage.setItem('my_ai_settings', JSON.stringify(current));
+            applyBgFx();
+            return;
+        }
+        else if (inputId === 'set-bgfx-speed') val = bgfxSpeedFromSlider(val) + 'ms';
+        else if (suffix) val += suffix;
+
+        document.documentElement.style.setProperty(cssVar, val);
+        let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
+        current[cssVar] = val;
+        localStorage.setItem('my_ai_settings', JSON.stringify(current));
+
+        if (inputId.startsWith('set-bgfx')) applyBgFx();
     });
 }
+
 bindSetting('set-font', '--font-family');
-bindSetting('set-font-size', '--font-size', 'px');
+bindSetting('set-font-size', '--font-size');
 bindSetting('set-bg', '--bg-color');
 bindSetting('set-sidebar', '--sidebar-bg');
 bindSetting('set-text', '--text-color');
@@ -718,49 +756,21 @@ bindSetting('set-user-msg', '--user-msg-bg');
 bindSetting('set-ai-msg', '--ai-msg-bg');
 bindSetting('set-gear', '--icon-color');
 bindSetting('set-pet-color', '--pet-color');
-bindSetting('set-pet-size', '--pet-size', 'px');
-bindSetting('set-pet-x', '--pet-x', '%');
-bindSetting('set-pet-y', '--pet-y', '%');
+bindSetting('set-pet-size', '--pet-size');
+bindSetting('set-pet-x', '--pet-x');
+bindSetting('set-pet-y', '--pet-y');
 bindSetting('set-ai-length', '');
 bindSetting('set-ai-lang', '');
 bindSetting('set-bgfx-color1', '--bgfx-color1');
-bindSetting('set-bgfx-color2', '--bgfx-color2');
-bindSetting('set-bgfx-blur', '--bgfx-blur', 'px');
-bindSetting('set-bgfx-size', '--bgfx-size', 'px');
-bindSetting('set-bgfx-speed', '--bgfx-speed', 'ms');
 bindSetting('set-bgfx-count', '--bgfx-count');
-bindSetting('set-bgfx-stripe-width', '--bgfx-stripe-width', 'px');
-bindSetting('set-bgfx-stripe-speed', '--bgfx-stripe-speed', 's');
-bindSetting('set-bgfx-stripe-angle', '--bgfx-stripe-angle', 'deg');
+bindSetting('set-bgfx-size', '--bgfx-size');
+bindSetting('set-bgfx-speed', '--bgfx-speed');
 
-// --- ФОН НА ВЕСЬ ЧАТ ---
+// --- ФОН НА ВЕСЬ ЧАТ (только круги) ---
 const bgfxType = document.getElementById('set-bgfx-type');
 
 function getCssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-function generateWaveSvg() {
-    const color = getCssVar('--bgfx-color1') || '#007bff';
-    const width = parseInt(getCssVar('--bgfx-stripe-width')) || 40;
-    const angle = parseInt(getCssVar('--bgfx-stripe-angle')) || 0;
-
-    // Волнистый паттерн: каждая полоса — синусоидальная волна, чередуется цвет и пустота.
-    const w = width * 2;
-    const h = 120;
-    const wave1 = `M 0 0 Q ${w/4} 30 ${w/2} 0 T ${w} 0 L ${w} ${h} Q ${3*w/4} ${h-30} ${w/2} ${h} T 0 ${h} Z`;
-    const wave2 = `M ${w/2} 0 Q ${3*w/4} 30 ${w} 0 T ${3*w/2} 0 L ${3*w/2} ${h} Q ${5*w/4} ${h-30} ${w} ${h} T ${w/2} ${h} Z`;
-
-    return `
-    <svg class="stripe-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
-        <defs>
-            <pattern id="wavePattern" width="${w}" height="${h}" patternUnits="userSpaceOnUse">
-                <path d="${wave1}" fill="${color}" opacity="0.55"/>
-                <path d="${wave2}" fill="none"/>
-            </pattern>
-        </defs>
-        <rect width="200%" height="100%" fill="url(#wavePattern)" transform="rotate(${angle}, 50, 50)"/>
-    </svg>`;
 }
 
 let circleInterval = null;
@@ -785,17 +795,15 @@ function applyBgFx() {
             const c = document.createElement('div');
             c.className = 'bg-circle';
             const rect = bgFx.getBoundingClientRect();
-            c.style.left = Math.random() * Math.max(0, rect.width - 120) + 'px';
-            c.style.top = Math.random() * Math.max(0, rect.height - 120) + 'px';
+            c.style.left = Math.random() * Math.max(0, rect.width - 140) + 'px';
+            c.style.top = Math.random() * Math.max(0, rect.height - 140) + 'px';
             bgFx.appendChild(c);
             active++;
             setTimeout(() => { c.remove(); active--; }, speed + 900);
         }
 
         for (let i = 0; i < count; i++) setTimeout(spawn, i * 250);
-        circleInterval = setInterval(spawn, Math.max(400, speed / 2));
-    } else if (type === 'stripes') {
-        bgFx.innerHTML = generateWaveSvg();
+        circleInterval = setInterval(spawn, Math.max(300, speed / 2));
     }
 }
 
@@ -811,9 +819,28 @@ const savedSettings = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
 for (const [key, value] of Object.entries(savedSettings)) {
     document.documentElement.style.setProperty(key, value);
 }
-const savedLength = localStorage.getItem('exi_ai_length') || '3';
+// Синхронизация ползунков шара/фона с сохранёнными значениями
+(function syncSliders() {
+    const petX = document.getElementById('set-pet-x');
+    const petY = document.getElementById('set-pet-y');
+    const petSize = document.getElementById('set-pet-size');
+    const fontSize = document.getElementById('set-font-size');
+    const bgCount = document.getElementById('set-bgfx-count');
+    const bgSize = document.getElementById('set-bgfx-size');
+    const bgSpeed = document.getElementById('set-bgfx-speed');
+
+    if (petX) petX.value = Math.round((parseFloat(getCssVar('--pet-x')) || 88) / 10) || 9;
+    if (petY) petY.value = Math.round((parseFloat(getCssVar('--pet-y')) || 15) / 10) || 2;
+    if (petSize) petSize.value = Math.round(((parseFloat(getCssVar('--pet-size')) || 60) - 30) / 10) || 6;
+    if (fontSize) fontSize.value = Math.round(((parseFloat(getCssVar('--font-size')) || 16) - 10) / 2) || 3;
+    if (bgCount) bgCount.value = parseInt(getCssVar('--bgfx-count')) || 5;
+    if (bgSize) bgSize.value = Math.round(((parseFloat(getCssVar('--bgfx-size')) || 80) - 20) / 20) || 3;
+    if (bgSpeed) bgSpeed.value = Math.round((3000 - (parseFloat(getCssVar('--bgfx-speed')) || 1000)) / 250) || 8;
+})();
+
+const savedLength = localStorage.getItem('exi_ai_length') || '5';
 document.getElementById('set-ai-length').value = savedLength;
-lengthSlider.dispatchEvent(new Event('input'));
+updateLengthLabel(savedLength);
 const savedLang = localStorage.getItem('exi_ai_lang') || 'ru';
 document.getElementById('set-ai-lang').value = savedLang;
 if (bgfxType) {
