@@ -95,7 +95,6 @@ function updateChatTitle() {
     chatTitle.textContent = (chat && chat.title) ? chat.title : '';
 }
 
-// Сброс стиля шара в стандартный «круг без ушей/лап» (он НЕ кот)
 function resetPetToDefault() {
     applyPetStyle({ color: null, shape: 'circle', size: null, eyes: 'dots', extra: [] });
     setPetEmotion('neutral');
@@ -109,7 +108,7 @@ function loadChat(id) {
     clearDraw();
     renderChatList();
     if (chats[id]) {
-        chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, false, msg.attachments || null));
+        chats[id].messages.forEach(msg => appendMessageUI(msg.role, msg.content, msg.attachments || null));
     }
     updateChatTitle();
     resetPetToDefault();
@@ -136,7 +135,6 @@ newChatBtn.onclick = () => {
     }
 };
 
-// --- САЙДБАР ---
 collapseBtn.onclick = () => {
     if (sidebar.classList.contains('expanded')) {
         sidebar.classList.remove('expanded');
@@ -293,7 +291,6 @@ function drawAIBackground(commands) {
     });
 }
 
-// --- МУЛЬТФИЛЬМ ---
 function playAnimation(frames) {
     stopAnimation();
     if (!frames || !frames.length) return;
@@ -577,7 +574,6 @@ async function sendMessage(overrideText = null) {
         }
 
         if (fallback || (!streamedText && !aiDiv)) {
-            // Повторяем без потока
             const plainRes = await fetch('/api/chat/plain', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -708,6 +704,7 @@ function bindSetting(inputId, cssVar, suffix = '') {
             let current = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
             current[cssVar] = val;
             localStorage.setItem('my_ai_settings', JSON.stringify(current));
+            if (cssVar.startsWith('--bgfx')) applyBgFx();
         }
     });
 }
@@ -736,33 +733,72 @@ bindSetting('set-bgfx-stripe-width', '--bgfx-stripe-width', 'px');
 bindSetting('set-bgfx-stripe-speed', '--bgfx-stripe-speed', 's');
 bindSetting('set-bgfx-stripe-angle', '--bgfx-stripe-angle', 'deg');
 
-// Фон поля ввода
+// --- ФОН НА ВЕСЬ ЧАТ ---
 const bgfxType = document.getElementById('set-bgfx-type');
+
+function getCssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function generateWaveSvg() {
+    const color = getCssVar('--bgfx-color1') || '#007bff';
+    const width = parseInt(getCssVar('--bgfx-stripe-width')) || 40;
+    const angle = parseInt(getCssVar('--bgfx-stripe-angle')) || 0;
+
+    // Волнистый паттерн: каждая полоса — синусоидальная волна, чередуется цвет и пустота.
+    const w = width * 2;
+    const h = 120;
+    const wave1 = `M 0 0 Q ${w/4} 30 ${w/2} 0 T ${w} 0 L ${w} ${h} Q ${3*w/4} ${h-30} ${w/2} ${h} T 0 ${h} Z`;
+    const wave2 = `M ${w/2} 0 Q ${3*w/4} 30 ${w} 0 T ${3*w/2} 0 L ${3*w/2} ${h} Q ${5*w/4} ${h-30} ${w} ${h} T ${w/2} ${h} Z`;
+
+    return `
+    <svg class="stripe-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+        <defs>
+            <pattern id="wavePattern" width="${w}" height="${h}" patternUnits="userSpaceOnUse">
+                <path d="${wave1}" fill="${color}" opacity="0.55"/>
+                <path d="${wave2}" fill="none"/>
+            </pattern>
+        </defs>
+        <rect width="200%" height="100%" fill="url(#wavePattern)" transform="rotate(${angle}, 50, 50)"/>
+    </svg>`;
+}
+
+let circleInterval = null;
+
 function applyBgFx() {
+    if (circleInterval) { clearInterval(circleInterval); circleInterval = null; }
+    if (!bgFx) return;
     bgFx.className = '';
     bgFx.innerHTML = '';
+
     const type = bgfxType ? bgfxType.value : 'none';
     if (type === 'none') return;
     bgFx.classList.add(type);
+
     if (type === 'circles') {
-        const count = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bgfx-count')) || 5;
-        const speed = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bgfx-speed')) || 1000;
+        const count = parseInt(getCssVar('--bgfx-count')) || 5;
+        const speed = parseFloat(getCssVar('--bgfx-speed')) || 1000;
         let active = 0;
+
         function spawn() {
             if (active >= count) return;
             const c = document.createElement('div');
             c.className = 'bg-circle';
-            const w = bgFx.clientWidth;
-            c.style.left = Math.random() * (w - 80) + 'px';
-            c.style.top = Math.random() * 80 + 'px';
+            const rect = bgFx.getBoundingClientRect();
+            c.style.left = Math.random() * Math.max(0, rect.width - 120) + 'px';
+            c.style.top = Math.random() * Math.max(0, rect.height - 120) + 'px';
             bgFx.appendChild(c);
             active++;
-            setTimeout(() => { c.remove(); active--; }, speed + 800);
+            setTimeout(() => { c.remove(); active--; }, speed + 900);
         }
-        for (let i = 0; i < count; i++) setTimeout(spawn, i * 200);
-        setInterval(spawn, Math.max(400, speed / 2));
+
+        for (let i = 0; i < count; i++) setTimeout(spawn, i * 250);
+        circleInterval = setInterval(spawn, Math.max(400, speed / 2));
+    } else if (type === 'stripes') {
+        bgFx.innerHTML = generateWaveSvg();
     }
 }
+
 if (bgfxType) {
     bgfxType.addEventListener('change', () => {
         localStorage.setItem('exi_bgfx_type', bgfxType.value);
