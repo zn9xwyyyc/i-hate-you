@@ -27,6 +27,9 @@ function stopAnimation() {
 let currentChatId = Date.now().toString();
 let chats = JSON.parse(localStorage.getItem('my_ai_chats')) || {};
 
+// Для каждого чата помним, идёт ли в нём генерация
+const generating = {};
+
 function getChatIconSvg() {
     return `<svg viewBox="0 0 24 24" class="duotone-icon">
         <path class="icon-primary" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
@@ -57,7 +60,7 @@ function renderChatList() {
     chatList.innerHTML = '';
     Object.keys(chats).reverse().forEach(id => {
         const chat = chats[id];
-        if (chat.messages.length === 0) return;
+        if (chat.messages.length === 0 && !generating[id]) return;
         const container = document.createElement('div');
         container.className = 'chat-item-container' + (id === currentChatId ? ' active' : '');
         const iconSpan = document.createElement('span');
@@ -66,7 +69,9 @@ function renderChatList() {
         const textSpan = document.createElement('span');
         textSpan.className = 'chat-item-text';
         const firstUserMsg = chat.messages.find(m => m.role === 'user');
-        textSpan.textContent = chat.title || (firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат');
+        let label = chat.title || (firstUserMsg ? firstUserMsg.content.substring(0, 25) : 'Новый чат');
+        if (generating[id]) label = '⏳ ' + label;
+        textSpan.textContent = label;
         const delBtn = document.createElement('button');
         delBtn.className = 'delete-chat-btn';
         delBtn.innerHTML = '✕';
@@ -438,9 +443,10 @@ document.addEventListener('paste', (e) => {
 });
 
 // --- ПОТОКОВАЯ ОТПРАВКА ---
-function applyMeta(meta) {
-    if (meta.title && !chats[currentChatId].title) {
-        chats[currentChatId].title = meta.title;
+function applyMeta(meta, targetChatId) {
+    if (targetChatId !== currentChatId) return;
+    if (meta.title && !chats[targetChatId].title) {
+        chats[targetChatId].title = meta.title;
         saveChats();
         updateChatTitle();
     }
@@ -467,35 +473,73 @@ function applyMeta(meta) {
     else if (meta.draw && meta.draw.length > 0) drawAIBackground(meta.draw);
 }
 
+// Готовим историю (последние N сообщений) для контекста
+function buildHistory(chatId) {
+    const chat = chats[chatId];
+    if (!chat) return { history: [], historyText: '' };
+    const msgs = chat.messages.filter(m => m.role === 'user' || m.role === 'ai');
+    const last = msgs.slice(-16);
+    const history = last.map(m => ({
+        role: m.role === 'ai' ? 'assistant' : 'user',
+        content: m.content
+    }));
+    const historyText = last.map(m => `${m.role === 'ai' ? 'ИИ' : 'Пользователь'}: ${m.content}`).join('\n');
+    return { history, historyText };
+}
+
+// Добавляет сообщение в конкретный чат, не трогая DOM, если это не активный чат
+function pushMessageToChat(chatId, role, content) {
+    if (!chats[chatId]) chats[chatId] = { messages: [] };
+    chats[chatId].messages.push({ role, content });
+    saveChats();
+}
+
 async function sendMessage(overrideText = null) {
     const text = overrideText || userInput.value.trim();
     if (!text && pendingAttachments.length === 0) return;
 
-    if (!chats[currentChatId]) chats[currentChatId] = { messages: [] };
+    const chatIdAtSend = currentChatId;
+    if (!chats[chatIdAtSend]) chats[chatIdAtSend] = { messages: [] };
 
     const attachmentsToSend = pendingAttachments.slice();
     const messageForChat = text || (attachmentsToSend.length > 0 ? 'Опиши, что на вложении.' : '');
 
-    chats[currentChatId].messages.push({ role: 'user', content: messageForChat });
+    chats[chatIdAtSend].messages.push({ role: 'user', content: messageForChat });
     saveChats();
-    appendMessageUI('user', messageForChat, attachmentsToSend);
+    if (chatIdAtSend === currentChatId) {
+        appendMessageUI('user', messageForChat, attachmentsToSend);
+    }
     clearPendingAttachments();
     if (!overrideText) userInput.value = '';
-    userInput.disabled = true; sendBtn.disabled = true;
-    setPetEmotion('thinking');
 
-    const loadingDiv = document.createElement('div');
-    loadingDiv.className = 'message ai';
-    loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
-    chatContainer.appendChild(loadingDiv);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+    const { history, historyText } = buildHistory(chatIdAtSend);
+    // Убираем из истории последнее сообщение пользователя (оно уйдёт отдельно как userMessage)
+    if (history.length && history[history.length - 1].role === 'user') {
+        history.pop();
+    }
 
     const aiLength = localStorage.getItem('exi_ai_length') || '5';
     const aiLang = localStorage.getItem('exi_ai_lang') || 'ru';
 
+    generating[chatIdAtSend] = true;
+    renderChatList();
+
+    let loadingDiv = null;
+    if (chatIdAtSend === currentChatId) {
+        userInput.disabled = true; sendBtn.disabled = true;
+        setPetEmotion('thinking');
+        loadingDiv = document.createElement('div');
+        loadingDiv.className = 'message ai';
+        loadingDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+        chatContainer.appendChild(loadingDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
     let streamedText = '';
     let messageSpan = null;
     let aiDiv = null;
+
+    const isActiveChat = () => chatIdAtSend === currentChatId;
 
     try {
         const response = await fetch('/api/chat', {
@@ -505,7 +549,9 @@ async function sendMessage(overrideText = null) {
                 message: messageForChat,
                 length: aiLength,
                 language: aiLang,
-                attachments: attachmentsToSend
+                attachments: attachmentsToSend,
+                history,
+                historyText
             })
         });
 
@@ -533,47 +579,57 @@ async function sendMessage(overrideText = null) {
                     if (obj.fallback) { fallback = true; continue; }
 
                     if (obj.delta) {
-                        if (!aiDiv) {
-                            loadingDiv.remove();
-                            aiDiv = document.createElement('div');
-                            aiDiv.className = 'message ai';
-                            messageSpan = document.createElement('span');
-                            aiDiv.appendChild(messageSpan);
-                            chatContainer.appendChild(aiDiv);
-                        }
                         streamedText += obj.delta;
-                        messageSpan.textContent = streamedText;
-                        chatContainer.scrollTop = chatContainer.scrollHeight;
+                        if (isActiveChat()) {
+                            if (!aiDiv) {
+                                if (loadingDiv) loadingDiv.remove();
+                                aiDiv = document.createElement('div');
+                                aiDiv.className = 'message ai';
+                                messageSpan = document.createElement('span');
+                                aiDiv.appendChild(messageSpan);
+                                chatContainer.appendChild(aiDiv);
+                            }
+                            messageSpan.textContent = streamedText;
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
                     }
 
-                    if (obj.error) {
-                        loadingDiv.remove();
+                    if (obj.error && isActiveChat()) {
+                        if (loadingDiv) loadingDiv.remove();
                         appendMessageUI('ai', 'Ошибка: ' + obj.error);
                         setPetEmotion('sad');
                     }
 
                     if (obj.done && obj.meta) {
-                        loadingDiv.remove();
                         const meta = obj.meta;
                         const finalReply = meta.reply || streamedText;
-                        if (!aiDiv) {
-                            aiDiv = document.createElement('div');
-                            aiDiv.className = 'message ai';
-                            messageSpan = document.createElement('span');
-                            aiDiv.appendChild(messageSpan);
-                            chatContainer.appendChild(aiDiv);
+                        // Сохраняем в исходный чат
+                        pushMessageToChat(chatIdAtSend, 'ai', finalReply);
+                        if (isActiveChat()) {
+                            if (loadingDiv) loadingDiv.remove();
+                            if (!aiDiv) {
+                                aiDiv = document.createElement('div');
+                                aiDiv.className = 'message ai';
+                                messageSpan = document.createElement('span');
+                                aiDiv.appendChild(messageSpan);
+                                chatContainer.appendChild(aiDiv);
+                            }
+                            messageSpan.textContent = finalReply;
+                            applyMeta(meta, chatIdAtSend);
+                            chatContainer.scrollTop = chatContainer.scrollHeight;
+                        } else {
+                            // Чат не активен — просто обновляем заголовок/список
+                            if (meta.title && !chats[chatIdAtSend].title) {
+                                chats[chatIdAtSend].title = meta.title;
+                                saveChats();
+                            }
                         }
-                        messageSpan.textContent = finalReply;
-                        chats[currentChatId].messages.push({ role: 'ai', content: finalReply });
-                        saveChats();
-                        applyMeta(meta);
-                        chatContainer.scrollTop = chatContainer.scrollHeight;
                     }
                 }
             }
         }
 
-        if (fallback || (!streamedText && !aiDiv)) {
+        if (fallback) {
             const plainRes = await fetch('/api/chat/plain', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -581,27 +637,39 @@ async function sendMessage(overrideText = null) {
                     message: messageForChat,
                     length: aiLength,
                     language: aiLang,
-                    attachments: attachmentsToSend
+                    attachments: attachmentsToSend,
+                    history,
+                    historyText
                 })
             });
             const data = await plainRes.json();
-            loadingDiv.remove();
+            if (loadingDiv) loadingDiv.remove();
             if (data.reply) {
-                appendMessageUI('ai', data.reply);
-                chats[currentChatId].messages.push({ role: 'ai', content: data.reply });
-                saveChats();
-                applyMeta(data);
-            } else {
+                pushMessageToChat(chatIdAtSend, 'ai', data.reply);
+                if (isActiveChat()) {
+                    appendMessageUI('ai', data.reply);
+                    applyMeta(data, chatIdAtSend);
+                } else if (data.title && !chats[chatIdAtSend].title) {
+                    chats[chatIdAtSend].title = data.title;
+                    saveChats();
+                }
+            } else if (isActiveChat()) {
                 appendMessageUI('ai', 'Ошибка: ' + (data.error || 'Неизвестно'));
                 setPetEmotion('sad');
             }
         }
     } catch (err) {
-        loadingDiv.remove();
-        appendMessageUI('ai', 'Ошибка соединения с сервером.');
-        setPetEmotion('sad');
+        if (loadingDiv) loadingDiv.remove();
+        if (isActiveChat()) {
+            appendMessageUI('ai', 'Ошибка соединения с сервером.');
+            setPetEmotion('sad');
+        }
     } finally {
-        userInput.disabled = false; sendBtn.disabled = false; userInput.focus();
+        generating[chatIdAtSend] = false;
+        renderChatList();
+        if (isActiveChat()) {
+            userInput.disabled = false; sendBtn.disabled = false; userInput.focus();
+        }
     }
 }
 sendBtn.onclick = () => sendMessage();
@@ -697,13 +765,12 @@ function updateLengthLabel(v) {
 }
 lengthSlider.addEventListener('input', (e) => updateLengthLabel(e.target.value));
 
-// Шар: ползунки 1..10 → проценты/пиксели
-function petSizeFromSlider(v) { return 30 + v * 10; }      // 1..10 → 40..130 px
-function petPosFromSlider(v) { return v * 10; }          // 1..10 → 10..100 %
-function fontFromSlider(v) { return 10 + v * 2; }        // 1..10 → 12..30 px
-function bgfxSizeFromSlider(v) { return 20 + v * 20; }   // 1..10 → 40..220 px
-function bgfxSpeedFromSlider(v) { return 3000 - v * 250; } // 1..10 → 2750..500 ms (1 медленно, 10 быстро)
-function bgfxBlurFromSize(v) { return 10 + v * 5; }      // 1..10 → 15..60 px
+function petSizeFromSlider(v) { return 30 + v * 10; }
+function petPosFromSlider(v) { return v * 10; }
+function fontFromSlider(v) { return 10 + v * 2; }
+function bgfxSizeFromSlider(v) { return 20 + v * 20; }
+function bgfxSpeedFromSlider(v) { return 3000 - v * 250; }
+function bgfxBlurFromSize(v) { return 10 + v * 5; }
 
 function bindSetting(inputId, cssVar, suffix = '') {
     const input = document.getElementById(inputId);
@@ -766,7 +833,7 @@ bindSetting('set-bgfx-count', '--bgfx-count');
 bindSetting('set-bgfx-size', '--bgfx-size');
 bindSetting('set-bgfx-speed', '--bgfx-speed');
 
-// --- ФОН НА ВЕСЬ ЧАТ (только круги) ---
+// --- ФОН НА ВЕСЬ ЧАТ (круги) ---
 const bgfxType = document.getElementById('set-bgfx-type');
 
 function getCssVar(name) {
@@ -814,12 +881,11 @@ if (bgfxType) {
     });
 }
 
-// Инициализация сохранённых настроек
+// Инициализация
 const savedSettings = JSON.parse(localStorage.getItem('my_ai_settings')) || {};
 for (const [key, value] of Object.entries(savedSettings)) {
     document.documentElement.style.setProperty(key, value);
 }
-// Синхронизация ползунков шара/фона с сохранёнными значениями
 (function syncSliders() {
     const petX = document.getElementById('set-pet-x');
     const petY = document.getElementById('set-pet-y');
