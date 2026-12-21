@@ -396,16 +396,69 @@ body {
 /* --- АДАПТИВ ПОД ТЕЛЕФОН --- */
 @media (max-width: 700px) {
     #sidebar { position: fixed; top: 0; left: 0; height: 100vh; height: 100dvh; }
-    #sidebar:not(.collapsed):not(.expanded) { width: 100vw; }
-    #collapse-btn { left: 280px; }
-    #top-bar { font-size: 16px; padding: 12px 10px; flex-direction: column; gap: 4px; }
-    #chat-title { max-width: 90%; }
-    #tg-link { position: static; transform: none; font-size: 12px; }
-    .message { max-width: 92%; }
-    #input-area { padding: 10px; gap: 6px; }
-    .duotone-btn { width: 38px; padding: 0 4px; }
+    #sidebar.collapsed { width: 48px; padding: 6px 3px; }
+    #sidebar.expanded { width: 100vw; }
+
+    #collapse-btn { left: 48px; font-size: 22px; padding: 6px 8px; }
+
+    #sidebar.collapsed #new-chat-btn {
+        width: 34px; height: 34px; font-size: 18px;
+        margin-bottom: 10px;
+    }
+    #sidebar.collapsed .chat-item-icon { width: 18px; height: 18px; }
+    #sidebar.collapsed .chat-item-icon svg { width: 16px; height: 16px; }
+    #sidebar.collapsed .chat-item-container { padding: 6px 0; }
+
+    .bottom-tools {
+        height: 44px;
+        padding: 6px 4px;
+        position: relative;
+        z-index: 130;
+        margin-top: auto;
+    }
+    .tool-btn { width: 26px; height: 26px; }
+    .tool-btn svg { width: 20px; height: 20px; }
+
+    #top-bar { font-size: 15px; padding: 10px 8px; flex-direction: column; gap: 2px; }
+    #chat-title { max-width: 90%; font-size: 15px; }
+    #tg-link { position: static; transform: none; font-size: 11px; }
+
+    #chat-container { padding: 12px; padding-bottom: 84px; gap: 12px; }
+    .message { max-width: 94%; padding: 10px 12px; font-size: 15px; }
+
+    #input-area { padding: 8px; gap: 6px; }
+    .duotone-btn { width: 36px; padding: 0 2px; height: 44px; }
     #user-input { height: 44px; font-size: 15px; padding: 0 10px; }
-    #send-btn { height: 44px; padding: 0 14px; font-size: 14px; }
-    #settings-modal .modal-content { width: 96vw; }
-    .attachment-preview { bottom: 70px; }
+
+    #send-btn {
+        height: 44px;
+        width: 44px;
+        padding: 0;
+        font-size: 0;
+        position: relative;
+        flex-shrink: 0;
+    }
+    #send-btn::after {
+        content: ">";
+        font-size: 22px;
+        font-weight: bold;
+        line-height: 1;
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    #settings-modal .modal-content { width: 96vw; padding: 14px; }
+    .setting-group label { font-size: 13px; }
+
+    .attachment-preview { bottom: 62px; padding: 6px 10px 0; }
+    .attachment-preview .thumb { width: 52px; height: 52px; }
+
+    #drawing-canvas { max-width: 94vw; }
+}
+
+@media (max-width: 400px) {
+    .duotone-btn { width: 32px; }
+    #send-btn { width: 40px; height: 40px; }
+    #user-input { height: 40px; font-size: 14px; }
 }
