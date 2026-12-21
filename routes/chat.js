@@ -253,3 +253,14 @@ router.post('/chat', async (req, res) => {
 });
 
 export default router;
+router.post('/chat/plain', async (req, res) => {
+  const userMessage = req.body.message;
+  const language = req.body.language || 'ru';
+  const length = req.body.length || 3;
+  const attachments = req.body.attachments || [];
+  const apiKey = process.env.AI_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
+  const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
+  const systemPrompt = buildSystemPrompt(language, length);
+  return handleNonStream(res, apiKey, apiUrl, systemPrompt, userMessage, attachments);
+});
