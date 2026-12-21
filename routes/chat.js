@@ -12,8 +12,17 @@ function extractContent(content) {
   return '';
 }
 
-// Собираем payload для Munito
-function buildPayload({ systemPrompt, userMessage, attachments, stream }) {
+function buildPayload({ systemPrompt, history, userMessage, attachments, stream }) {
+  const messages = [{ role: 'system', content: systemPrompt }];
+
+  if (Array.isArray(history)) {
+    for (const h of history) {
+      if (h && h.role && h.content) {
+        messages.push({ role: h.role, content: h.content });
+      }
+    }
+  }
+
   let userContent = userMessage || 'Опиши, что на вложении.';
   if (attachments && attachments.length > 0) {
     const parts = [];
@@ -27,19 +36,17 @@ function buildPayload({ systemPrompt, userMessage, attachments, stream }) {
     }
     userContent = parts;
   }
+
+  messages.push({ role: 'user', content: userContent });
+
   return {
     model: 'qwen/qwen3.8-27b',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userContent }
-    ],
+    messages,
     reasoning_effort: 'low',
     stream: !!stream
   };
 }
 
-// Разбор накопленного JSON: ищем поле "reply" и вытаскиваем его значение (строку),
-// чтобы показывать текст по мере генерации.
 function extractPartialReply(buf) {
   const m = buf.match(/"reply"\s*:\s*"/);
   if (!m) return null;
@@ -48,7 +55,6 @@ function extractPartialReply(buf) {
   while (i < buf.length) {
     const ch = buf[i];
     if (ch === '\\') {
-      // экранированный символ
       if (i + 1 < buf.length) {
         const next = buf[i + 1];
         if (next === 'n') out += '\n';
@@ -96,9 +102,8 @@ async function callMunito(apiUrl, apiKey, payload) {
   }
 }
 
-// Обработка одного запроса без потока
-async function handleNonStream(res, apiKey, apiUrl, systemPrompt, userMessage, attachments) {
-  const payload = buildPayload({ systemPrompt, userMessage, attachments, stream: false });
+async function handleNonStream(res, apiKey, apiUrl, systemPrompt, history, userMessage, attachments) {
+  const payload = buildPayload({ systemPrompt, history, userMessage, attachments, stream: false });
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -142,21 +147,22 @@ async function handleNonStream(res, apiKey, apiUrl, systemPrompt, userMessage, a
 router.post('/chat', async (req, res) => {
   const userMessage = req.body.message;
   const language = req.body.language || 'ru';
-  const length = req.body.length || 3;
+  const length = req.body.length || 5;
   const attachments = req.body.attachments || [];
+  const history = Array.isArray(req.body.history) ? req.body.history : [];
+  const historyText = req.body.historyText || '';
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
 
   const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
-  const systemPrompt = buildSystemPrompt(language, length);
+  const systemPrompt = buildSystemPrompt(language, length, historyText);
 
-  // Включаем потоковый ответ
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
-  const payload = buildPayload({ systemPrompt, userMessage, attachments, stream: true });
+  const payload = buildPayload({ systemPrompt, history, userMessage, attachments, stream: true });
 
   let sentPartial = '';
   try {
@@ -174,17 +180,13 @@ router.post('/chat', async (req, res) => {
 
     if (!response.ok || !response.body) {
       clearTimeout(timeoutId);
-      // Если поток не поддерживается / ошибка — отправляем специальный сигнал
       res.write(`data: ${JSON.stringify({ fallback: true })}\n\n`);
       res.end();
-      // и обрабатываем без потока через отдельный ответ? В рамках SSE просто завершаем,
-      // клиент сам повторит без stream, если получит fallback.
       return;
     }
 
     let buffer = '';
     let jsonAccum = '';
-    let streamDone = false;
 
     response.body.on('data', chunk => {
       buffer += chunk.toString('utf8');
@@ -194,7 +196,7 @@ router.post('/chat', async (req, res) => {
         const trimmed = line.trim();
         if (!trimmed || !trimmed.startsWith('data:')) continue;
         const dataStr = trimmed.slice(5).trim();
-        if (dataStr === '[DONE]') { streamDone = true; continue; }
+        if (dataStr === '[DONE]') continue;
         try {
           const obj = JSON.parse(dataStr);
           const delta = obj.choices?.[0]?.delta?.content;
@@ -208,7 +210,7 @@ router.post('/chat', async (req, res) => {
             }
           }
         } catch (e) {
-          // игнорируем неполные/не-JSON строки
+          // ignore
         }
       }
     });
@@ -219,7 +221,6 @@ router.post('/chat', async (req, res) => {
     });
     clearTimeout(timeoutId);
 
-    // Финальный разбор накопленного JSON
     let parsed = null;
     try {
       const cleaned = jsonAccum.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```$/, '').trim();
@@ -229,14 +230,12 @@ router.post('/chat', async (req, res) => {
     }
 
     if (parsed) {
-      // Досылаем остаток текста, если не успели
       const fullReply = typeof parsed.reply === 'string' ? parsed.reply : sentPartial;
       if (fullReply.length > sentPartial.length) {
         res.write(`data: ${JSON.stringify({ delta: fullReply.slice(sentPartial.length) })}\n\n`);
       }
       res.write(`data: ${JSON.stringify({ done: true, meta: parsed })}\n\n`);
     } else {
-      // Не смогли собрать JSON — отдаём как есть накопленный текст
       const reply = sentPartial || jsonAccum;
       res.write(`data: ${JSON.stringify({ done: true, meta: { reply } })}\n\n`);
     }
@@ -252,15 +251,18 @@ router.post('/chat', async (req, res) => {
   }
 });
 
-export default router;
 router.post('/chat/plain', async (req, res) => {
   const userMessage = req.body.message;
   const language = req.body.language || 'ru';
-  const length = req.body.length || 3;
+  const length = req.body.length || 5;
   const attachments = req.body.attachments || [];
+  const history = Array.isArray(req.body.history) ? req.body.history : [];
+  const historyText = req.body.historyText || '';
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: 'API ключ не настроен!' });
   const apiUrl = 'https://api.munito.ai/inference/v1/chat/completions';
-  const systemPrompt = buildSystemPrompt(language, length);
-  return handleNonStream(res, apiKey, apiUrl, systemPrompt, userMessage, attachments);
+  const systemPrompt = buildSystemPrompt(language, length, historyText);
+  return handleNonStream(res, apiKey, apiUrl, systemPrompt, history, userMessage, attachments);
 });
+
+export default router;
