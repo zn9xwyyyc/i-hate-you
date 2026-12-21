@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>exi.ai</title>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Comic+Neue:wght@700&family=Roboto+Mono:wght@400;700&family=Montserrat:wght@400;700&family=Playfair+Display:ital@0;1&family=Caveat:wght@400;700&family=Lobster&family=Inter:wght@400;700&family=Orbitron:wght@400;700&family=Rubik+Mono+One&display=swap" rel="stylesheet">
     <script>
@@ -30,8 +30,14 @@
     </div>
     <button id="collapse-btn" title="Свернуть/развернуть историю">‹</button>
     <div id="main-content">
-        <div id="top-bar"><span id="chat-title"></span></div>
+        <div id="top-bar">
+            <span id="chat-title"></span>
+            <a id="tg-link" href="https://t.me/ihuproject" target="_blank" rel="noopener">
+                ТГК — <span class="tg-flicker">ihu projects</span>
+            </a>
+        </div>
         <canvas id="ai-draw-canvas"></canvas>
+        <div id="bg-fx"></div>
         <div id="chat-container"></div>
         <div id="pet-container">
             <div class="pet-body" id="pet-body">
@@ -83,11 +89,59 @@
                         </select>
                     </div>
                 </div>
-                <button class="accordion">Барсик</button>
+                <button class="accordion">Шар</button>
                 <div class="panel">
                     <div class="setting-group"><label>Позиция X</label><input type="range" id="set-pet-x" min="0" max="100" step="1" value="88"></div>
                     <div class="setting-group"><label>Позиция Y</label><input type="range" id="set-pet-y" min="0" max="100" step="1" value="15"></div>
                     <div class="setting-group"><label>Размер</label><input type="range" id="set-pet-size" min="40" max="150" step="10" value="60"></div>
+                    <div class="setting-group"><label>Цвет шара</label><input type="color" id="set-pet-color" value="#ffaa00"></div>
+                </div>
+                <button class="accordion">Фон поля ввода</button>
+                <div class="panel">
+                    <div class="setting-group">
+                        <label>Тип фона</label>
+                        <select id="set-bgfx-type">
+                            <option value="none">Нет</option>
+                            <option value="circles">Размытые круги</option>
+                            <option value="stripes">Полосы (зебра)</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label>Цвет 1</label>
+                        <input type="color" id="set-bgfx-color1" value="#007bff">
+                    </div>
+                    <div class="setting-group">
+                        <label>Цвет 2</label>
+                        <input type="color" id="set-bgfx-color2" value="#ff00aa">
+                    </div>
+                    <div class="setting-group">
+                        <label>Размытие (круги)</label>
+                        <input type="range" id="set-bgfx-blur" min="0" max="80" step="2" value="40">
+                    </div>
+                    <div class="setting-group">
+                        <label>Размер (круги)</label>
+                        <input type="range" id="set-bgfx-size" min="20" max="200" step="5" value="80">
+                    </div>
+                    <div class="setting-group">
+                        <label>Скорость появления (круги, мс)</label>
+                        <input type="range" id="set-bgfx-speed" min="200" max="3000" step="100" value="1000">
+                    </div>
+                    <div class="setting-group">
+                        <label>Количество кругов</label>
+                        <input type="range" id="set-bgfx-count" min="1" max="15" step="1" value="5">
+                    </div>
+                    <div class="setting-group">
+                        <label>Ширина полосы (зебра)</label>
+                        <input type="range" id="set-bgfx-stripe-width" min="10" max="200" step="5" value="40">
+                    </div>
+                    <div class="setting-group">
+                        <label>Скорость полос (сек на цикл)</label>
+                        <input type="range" id="set-bgfx-stripe-speed" min="1" max="20" step="1" value="6">
+                    </div>
+                    <div class="setting-group">
+                        <label>Наклон полос (град)</label>
+                        <input type="range" id="set-bgfx-stripe-angle" min="-60" max="60" step="5" value="20">
+                    </div>
                 </div>
                 <button class="accordion">Цвета</button>
                 <div class="panel">
@@ -98,7 +152,6 @@
                     <div class="setting-group"><label>Сообщения пользователя</label><input type="color" id="set-user-msg" value="#007bff"></div>
                     <div class="setting-group"><label>Сообщения ИИ</label><input type="color" id="set-ai-msg" value="#333333"></div>
                     <div class="setting-group"><label>Иконки</label><input type="color" id="set-gear" value="#888888"></div>
-                    <div class="setting-group"><label>Цвет Барсика</label><input type="color" id="set-pet-color" value="#ffaa00"></div>
                 </div>
                 <button class="accordion">Шрифт</button>
                 <div class="panel">
@@ -118,16 +171,6 @@
                         </select>
                     </div>
                     <div class="setting-group"><label>Размер текста</label><input type="range" id="set-font-size" min="12" max="32" step="2" value="16"></div>
-                    <div class="setting-group"><label>Анимация ответа</label>
-                        <select id="set-anim">
-                            <option value="type">Печатная машинка</option>
-                            <option value="fade">Плавно</option>
-                            <option value="drop">Падение</option>
-                            <option value="fly-left">Влет слева</option>
-                            <option value="fly-right">Влет справа</option>
-                            <option value="glitch">Глитч</option>
-                        </select>
-                    </div>
                 </div>
                 <button class="close-btn" id="close-settings">Сохранить и закрыть</button>
             </div>
